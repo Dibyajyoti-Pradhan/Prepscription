@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Runtime data (created on first boot)
+clinic.db
+clinic.db-wal
+clinic.db-shm
+clinic.db-journal
+clinic.db.PRE_RESTORE.*
+sessions.sqlite
+uploads/
+
+# Secrets & local env
+.env
+.env.local
+
+# Logs
+*.log
+logs/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
