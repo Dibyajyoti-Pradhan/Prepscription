@@ -1,0 +1,23 @@
+# MongoDB for local development. Starts a single mongod with a named volume so
+# data survives container restarts.
+#
+#   docker compose up -d      # start MongoDB in the background
+#   docker compose down       # stop it (data is kept in the volume)
+#   docker compose down -v    # stop and wipe the data volume
+services:
+  mongo:
+    image: mongo:7
+    container_name: prepscription-mongo
+    restart: unless-stopped
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mongo-data:

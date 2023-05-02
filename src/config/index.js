@@ -20,6 +20,8 @@ const envSchema = z.object({
   CLINIC_HOST: z.string().default('127.0.0.1'),
   CLINIC_DATA_DIR: z.string().optional(),
   CLINIC_SECRET_KEY: z.string().optional(),
+  MONGODB_URI: z.string().default('mongodb://127.0.0.1:27017'),
+  MONGODB_DB: z.string().default('prepscription'),
   CLINIC_AUTH: z.enum(['on', 'off']).default('on'),
   CLINIC_ADMIN_USERNAME: z.string().default('admin'),
   CLINIC_ADMIN_PASSWORD: z.string().optional(),
@@ -60,6 +62,10 @@ export const config = Object.freeze({
   authEnabled,
   maxTenants: env.CLINIC_MAX_TENANTS,
   secretKey: env.CLINIC_SECRET_KEY ?? 'dev-only-not-secret-change-me',
+  mongo: Object.freeze({
+    uri: env.MONGODB_URI,
+    db: env.MONGODB_DB,
+  }),
   admin: Object.freeze({
     username: env.CLINIC_ADMIN_USERNAME.trim().toLowerCase(),
     password: env.CLINIC_ADMIN_PASSWORD?.trim() ?? '',
@@ -69,10 +75,8 @@ export const config = Object.freeze({
     src: path.join(ROOT_DIR, 'src'),
     data: dataDir,
     uploads: uploadsDir,
-    db: path.join(dataDir, 'clinic.db'),
-    views: path.join(ROOT_DIR, 'src', 'views'),
-    public: path.join(ROOT_DIR, 'src', 'public'),
     seedData: path.join(ROOT_DIR, 'src', 'data'),
+    clientDist: path.join(ROOT_DIR, 'client', 'dist'),
   }),
   upload: Object.freeze({
     maxBytes: 25 * 1024 * 1024,
