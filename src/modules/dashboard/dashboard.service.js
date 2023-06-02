@@ -3,29 +3,47 @@ import * as repo from './dashboard.repository.js';
 import { parseItems } from '../../lib/clinical.js';
 import { todayIso, daysAgoIso } from '../../lib/time.js';
 
-export function counts(tenantId, user) {
-  const out = {
-    patients: repo.countTable('patients', tenantId),
-    prescriptions: repo.countTable('prescriptions', tenantId),
-    templates: repo.countTable('templates', tenantId),
-    medicines: repo.countTable('medicines', tenantId),
-  };
-  out.snippets = repo.countSnippetRows(tenantId) + repo.countTemplateNoteFields(tenantId);
+export async function counts(tenantId, user) {
+  const [patients, prescriptions, templates, medicines, snippetRows, noteFields] = await Promise.all([
+    repo.countTable('patients', tenantId),
+    repo.countTable('prescriptions', tenantId),
+    repo.countTable('templates', tenantId),
+    repo.countTable('medicines', tenantId),
+    repo.countSnippetRows(tenantId),
+    repo.countTemplateNoteFields(tenantId),
+  ]);
+  const out = { patients, prescriptions, templates, medicines, snippets: snippetRows + noteFields };
   try {
-    const lastSeen = user?.last_seen_update_id ?? 0;
-    out.updates_unread = repo.countUnreadUpdates(lastSeen);
+    out.updates_unread = await repo.countUnreadUpdates(user?.last_seen_update_id ?? 0);
   } catch {
     out.updates_unread = 0;
   }
   return out;
 }
 
-export function dashboard(tenantId) {
+export async function dashboard(tenantId) {
   const today = todayIso();
   const weekAgo = daysAgoIso(7);
 
+  const [
+    todayRx, weekRx, newPatients, returningPatients, diagnoses, itemRows, recent,
+    totalPatients, totalRx, totalMeds, totalTemplates,
+  ] = await Promise.all([
+    repo.countRxOn(tenantId, today),
+    repo.countRxSince(tenantId, weekAgo),
+    repo.countNewPatients(tenantId, weekAgo),
+    repo.countReturningPatients(tenantId, weekAgo),
+    repo.topDiagnoses(tenantId, weekAgo),
+    repo.itemsSince(tenantId, weekAgo),
+    repo.recentPrescriptions(tenantId),
+    repo.countTable('patients', tenantId),
+    repo.countTable('prescriptions', tenantId),
+    repo.countTable('medicines', tenantId),
+    repo.countTable('templates', tenantId),
+  ]);
+
   const medCounts = new Map();
-  for (const row of repo.itemsSince(tenantId, weekAgo)) {
+  for (const row of itemRows) {
     for (const item of parseItems(row.items_json)) {
       const name = String(item.medicine || '').trim().toUpperCase();
       if (name) medCounts.set(name, (medCounts.get(name) ?? 0) + 1);
@@ -37,16 +55,16 @@ export function dashboard(tenantId) {
     .map(([name, c]) => ({ name, count: c }));
 
   return {
-    today_rx: repo.countRxOn(tenantId, today),
-    week_rx: repo.countRxSince(tenantId, weekAgo),
-    new_patients: repo.countNewPatients(tenantId, weekAgo),
-    returning_patients: repo.countReturningPatients(tenantId, weekAgo),
-    top_diagnoses: repo.topDiagnoses(tenantId, weekAgo).map((r) => ({ label: r.dx, count: r.c })),
+    today_rx: todayRx,
+    week_rx: weekRx,
+    new_patients: newPatients,
+    returning_patients: returningPatients,
+    top_diagnoses: diagnoses.map((r) => ({ label: r.dx, count: r.c })),
     top_medicines: topMedicines,
-    recent: repo.recentPrescriptions(tenantId),
-    total_patients: repo.countTable('patients', tenantId),
-    total_rx: repo.countTable('prescriptions', tenantId),
-    total_meds: repo.countTable('medicines', tenantId),
-    total_templates: repo.countTable('templates', tenantId),
+    recent,
+    total_patients: totalPatients,
+    total_rx: totalRx,
+    total_meds: totalMeds,
+    total_templates: totalTemplates,
   };
 }

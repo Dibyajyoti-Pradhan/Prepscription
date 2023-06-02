@@ -1,36 +1,26 @@
-/** Data access for prescription `attachments`. Tenant-scoped. */
-import { getDb } from '../../db/index.js';
+/** Data access for prescription `attachments`. Tenant-scoped. MongoDB version. */
+import { Attachment } from '../../models/clinical.js';
+import { nextId } from '../../db/counters.js';
 
-const PUBLIC_COLS =
-  'id, original_name, mime_type, size_bytes, label, uploaded_at';
+const PUBLIC_SELECT = 'id original_name mime_type size_bytes label uploaded_at -_id -__v';
 
 export const listForPrescription = (tenantId, prescriptionId) =>
-  getDb()
-    .prepare(
-      `SELECT ${PUBLIC_COLS} FROM attachments
-       WHERE prescription_id = ? AND tenant_id = ? ORDER BY id`,
-    )
-    .all(prescriptionId, tenantId);
+  Attachment.find({ tenant_id: tenantId, prescription_id: prescriptionId })
+    .select(PUBLIC_SELECT)
+    .sort({ id: 1 })
+    .lean();
 
 export const getPublic = (tenantId, id) =>
-  getDb()
-    .prepare(`SELECT ${PUBLIC_COLS} FROM attachments WHERE id = ? AND tenant_id = ?`)
-    .get(id, tenantId) ?? null;
+  Attachment.findOne({ id, tenant_id: tenantId }).select(PUBLIC_SELECT).lean();
 
 export const getFull = (tenantId, id) =>
-  getDb()
-    .prepare('SELECT * FROM attachments WHERE id = ? AND tenant_id = ?')
-    .get(id, tenantId) ?? null;
+  Attachment.findOne({ id, tenant_id: tenantId }).select('-_id -__v').lean();
 
-export function insertAttachment(row) {
-  return getDb()
-    .prepare(
-      `INSERT INTO attachments
-       (prescription_id, filename, original_name, mime_type, size_bytes, label, tenant_id, uploaded_at)
-       VALUES (@prescription_id,@filename,@original_name,@mime_type,@size_bytes,@label,@tenant_id,@uploaded_at)`,
-    )
-    .run(row).lastInsertRowid;
+export async function insertAttachment(row) {
+  const id = await nextId('attachments');
+  await Attachment.create({ ...row, id });
+  return id;
 }
 
 export const deleteAttachment = (tenantId, id) =>
-  getDb().prepare('DELETE FROM attachments WHERE id = ? AND tenant_id = ?').run(id, tenantId);
+  Attachment.deleteOne({ id, tenant_id: tenantId });

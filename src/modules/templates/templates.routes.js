@@ -11,14 +11,14 @@ export const templatesRouter = Router();
 templatesRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    res.json(service.list(req.tenantId, String(req.query.q ?? '').trim()));
+    res.json(await service.list(req.tenantId, String(req.query.q ?? '').trim()));
   }),
 );
 
 templatesRouter.get(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    res.json(service.get(req.tenantId, Number(req.params.id)));
+    res.json(await service.get(req.tenantId, Number(req.params.id)));
   }),
 );
 
@@ -26,8 +26,8 @@ templatesRouter.post(
   '/',
   validateBody(templateSchema),
   asyncHandler(async (req, res) => {
-    const tpl = service.create(req.tenantId, req.valid.body);
-    audit(req, 'info', 'template', `Added template: ${tpl.name}`);
+    const tpl = await service.create(req.tenantId, req.valid.body);
+    await audit(req, 'info', 'template', `Added template: ${tpl.name}`);
     res.json(tpl);
   }),
 );
@@ -36,8 +36,8 @@ templatesRouter.put(
   '/:id(\\d+)',
   validateBody(templateSchema),
   asyncHandler(async (req, res) => {
-    const tpl = service.update(req.tenantId, Number(req.params.id), req.valid.body);
-    audit(req, 'info', 'template', `Edited template: ${tpl.name}`);
+    const tpl = await service.update(req.tenantId, Number(req.params.id), req.valid.body);
+    await audit(req, 'info', 'template', `Edited template: ${tpl.name}`);
     res.json(tpl);
   }),
 );
@@ -45,8 +45,8 @@ templatesRouter.put(
 templatesRouter.delete(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    const tpl = service.remove(req.tenantId, Number(req.params.id));
-    audit(req, 'warn', 'template', `Deleted template: ${tpl.name}`);
+    const tpl = await service.remove(req.tenantId, Number(req.params.id));
+    await audit(req, 'warn', 'template', `Deleted template: ${tpl.name}`);
     res.json({ ok: true });
   }),
 );

@@ -20,7 +20,7 @@ export const prescriptionAttachmentsRouter = Router({ mergeParams: true });
 prescriptionAttachmentsRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    res.json(service.list(req.tenantId, Number(req.params.rxId)));
+    res.json(await service.list(req.tenantId, Number(req.params.rxId)));
   }),
 );
 
@@ -28,8 +28,8 @@ prescriptionAttachmentsRouter.post(
   '/',
   upload.single('file'),
   asyncHandler(async (req, res) => {
-    const att = service.upload(req.tenantId, Number(req.params.rxId), req.file, req.body.label);
-    audit(req, 'info', 'rx', `Attached file: ${att.original_name}`);
+    const att = await service.upload(req.tenantId, Number(req.params.rxId), req.file, req.body.label);
+    await audit(req, 'info', 'rx', `Attached file: ${att.original_name}`);
     res.json(att);
   }),
 );
@@ -39,7 +39,7 @@ export const attachmentsRouter = Router();
 attachmentsRouter.get(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    const { row, filePath } = service.resolveFile(req.tenantId, Number(req.params.id));
+    const { row, filePath } = await service.resolveFile(req.tenantId, Number(req.params.id));
     res.type(row.mime_type || 'application/octet-stream');
     res.setHeader(
       'Content-Disposition',
@@ -52,7 +52,7 @@ attachmentsRouter.get(
 attachmentsRouter.delete(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    service.remove(req.tenantId, Number(req.params.id));
+    await service.remove(req.tenantId, Number(req.params.id));
     res.json({ ok: true });
   }),
 );

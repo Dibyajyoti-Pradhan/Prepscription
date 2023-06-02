@@ -7,10 +7,10 @@ export const dashboardRouter = Router();
 
 dashboardRouter.get(
   '/counts',
-  asyncHandler(async (req, res) => res.json(service.counts(req.tenantId, req.user))),
+  asyncHandler(async (req, res) => res.json(await service.counts(req.tenantId, req.user))),
 );
 
 dashboardRouter.get(
   '/dashboard',
-  asyncHandler(async (req, res) => res.json(service.dashboard(req.tenantId))),
+  asyncHandler(async (req, res) => res.json(await service.dashboard(req.tenantId))),
 );

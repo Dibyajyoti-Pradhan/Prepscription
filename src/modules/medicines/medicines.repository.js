@@ -1,73 +1,50 @@
-/** Data access for `medicines`. Tenant-scoped. */
-import { getDb } from '../../db/index.js';
+/** Data access for medicines (MongoDB). Tenant-scoped. */
+import { Medicine, Template, Prescription } from '../../models/clinical.js';
+import { nextId } from '../../db/counters.js';
+import { CLEAN, like } from '../../db/repo-helpers.js';
 
 export function listMedicines(tenantId, { q, all }) {
-  const db = getDb();
+  const filter = { tenant_id: tenantId };
   // Doctor-authored rows (system_managed=0) are always shown; system rows that
   // are hidden stay hidden unless ?all=1.
-  const visibility = all ? '' : 'AND NOT (hidden = 1 AND system_managed = 1)';
+  if (!all) filter.$nor = [{ hidden: 1, system_managed: 1 }];
   if (q) {
-    const like = `%${q}%`;
-    return db
-      .prepare(
-        `SELECT * FROM medicines
-         WHERE tenant_id = ? ${visibility} AND (name LIKE ? OR form LIKE ?)
-         ORDER BY name LIMIT 50`,
-      )
-      .all(tenantId, like, like);
+    const rx = like(q);
+    filter.$and = [{ $or: [{ name: rx }, { form: rx }] }];
+    return Medicine.find(filter).select(CLEAN).sort({ name: 1 }).limit(50).lean();
   }
-  return db
-    .prepare(`SELECT * FROM medicines WHERE tenant_id = ? ${visibility} ORDER BY name`)
-    .all(tenantId);
+  return Medicine.find(filter).select(CLEAN).sort({ name: 1 }).lean();
 }
 
 export const getMedicine = (tenantId, id) =>
-  getDb().prepare('SELECT * FROM medicines WHERE id = ? AND tenant_id = ?').get(id, tenantId) ?? null;
+  Medicine.findOne({ id, tenant_id: tenantId }).select(CLEAN).lean();
 
-export const findByName = (name) =>
-  getDb().prepare('SELECT * FROM medicines WHERE name = ?').get(name) ?? null;
+export const findByName = (name) => Medicine.findOne({ name }).select(CLEAN).lean();
 
-export const findById = (id) =>
-  getDb().prepare('SELECT * FROM medicines WHERE id = ?').get(id) ?? null;
+export const findById = (id) => Medicine.findOne({ id }).select(CLEAN).lean();
 
 export const findByNameForTenant = (tenantId, name) =>
-  getDb()
-    .prepare('SELECT * FROM medicines WHERE tenant_id = ? AND name = ?')
-    .get(tenantId, name) ?? null;
+  Medicine.findOne({ tenant_id: tenantId, name }).select(CLEAN).lean();
 
-export function insertMedicine(row) {
-  return getDb()
-    .prepare(
-      `INSERT INTO medicines
-       (name, form, strength, default_dose, default_dose_bn, dose_rule_json,
-        notes, notes_bn, system_managed, hidden, tenant_id, created_at)
-       VALUES (@name,@form,@strength,@default_dose,@default_dose_bn,@dose_rule_json,
-               @notes,@notes_bn,0,0,@tenant_id,@created_at)`,
-    )
-    .run(row).lastInsertRowid;
+export async function insertMedicine(row) {
+  const id = await nextId('medicines');
+  await Medicine.create({ ...row, id, system_managed: 0, hidden: 0 });
+  return id;
 }
 
-export function updateMedicine(tenantId, id, row) {
-  return getDb()
-    .prepare(
-      `UPDATE medicines SET
-         name=@name, form=@form, strength=@strength, default_dose=@default_dose,
-         default_dose_bn=@default_dose_bn, dose_rule_json=@dose_rule_json,
-         notes=@notes, notes_bn=@notes_bn, system_managed=0, hidden=0
-       WHERE id=@id AND tenant_id=@tenant_id`,
-    )
-    .run({ ...row, id, tenant_id: tenantId });
-}
+export const updateMedicine = (tenantId, id, row) =>
+  Medicine.updateOne(
+    { id, tenant_id: tenantId },
+    { $set: { ...row, system_managed: 0, hidden: 0 } },
+  );
 
 export const deleteMedicine = (tenantId, id) =>
-  getDb().prepare('DELETE FROM medicines WHERE id = ? AND tenant_id = ?').run(id, tenantId);
+  Medicine.deleteOne({ id, tenant_id: tenantId });
 
 export const allTemplatesItems = (tenantId) =>
-  getDb().prepare('SELECT name, items_json FROM templates WHERE tenant_id = ?').all(tenantId);
+  Template.find({ tenant_id: tenantId }).select('name items_json -_id').lean();
 
 export const recentPrescriptionItems = (tenantId, sinceDate) =>
-  getDb()
-    .prepare(
-      `SELECT items_json FROM prescriptions WHERE tenant_id = ? AND visit_date >= ?`,
-    )
-    .all(tenantId, sinceDate);
+  Prescription.find({ tenant_id: tenantId, visit_date: { $gte: sinceDate } })
+    .select('items_json -_id')
+    .lean();

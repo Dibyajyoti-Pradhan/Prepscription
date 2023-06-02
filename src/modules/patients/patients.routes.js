@@ -12,21 +12,21 @@ patientsRouter.get(
   '/',
   validateQuery(listQuerySchema),
   asyncHandler(async (req, res) => {
-    res.json(service.list(req.tenantId, req.valid.query.q));
+    res.json(await service.list(req.tenantId, req.valid.query.q));
   }),
 );
 
 patientsRouter.get(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    res.json(service.getWithHistory(req.tenantId, Number(req.params.id)));
+    res.json(await service.getWithHistory(req.tenantId, Number(req.params.id)));
   }),
 );
 
 patientsRouter.get(
   '/:id(\\d+)/recent-visits',
   asyncHandler(async (req, res) => {
-    res.json(service.recentVisits(req.tenantId, Number(req.params.id)));
+    res.json(await service.recentVisits(req.tenantId, Number(req.params.id)));
   }),
 );
 
@@ -34,8 +34,8 @@ patientsRouter.post(
   '/',
   validateBody(createPatientSchema),
   asyncHandler(async (req, res) => {
-    const patient = service.create(req.tenantId, req.valid.body);
-    audit(req, 'info', 'patient', `Added patient: ${patient.name}`);
+    const patient = await service.create(req.tenantId, req.valid.body);
+    await audit(req, 'info', 'patient', `Added patient: ${patient.name}`);
     res.json(patient);
   }),
 );
@@ -44,8 +44,8 @@ patientsRouter.put(
   '/:id(\\d+)',
   validateBody(updatePatientSchema),
   asyncHandler(async (req, res) => {
-    const patient = service.update(req.tenantId, Number(req.params.id), req.valid.body);
-    audit(req, 'info', 'patient', `Edited patient: ${patient.name}`);
+    const patient = await service.update(req.tenantId, Number(req.params.id), req.valid.body);
+    await audit(req, 'info', 'patient', `Edited patient: ${patient.name}`);
     res.json(patient);
   }),
 );
@@ -53,8 +53,8 @@ patientsRouter.put(
 patientsRouter.delete(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    const { name, cascaded } = service.remove(req.tenantId, Number(req.params.id));
-    audit(req, 'warn', 'patient', `Deleted patient: ${name}`, {
+    const { name, cascaded } = await service.remove(req.tenantId, Number(req.params.id));
+    await audit(req, 'warn', 'patient', `Deleted patient: ${name}`, {
       details: `cascaded ${cascaded} prescriptions`,
     });
     res.json({ ok: true });

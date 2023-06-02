@@ -1,10 +1,9 @@
 #!/usr/bin/env node
-/** CLI: ensure schema, then run the first-boot seed (tenant 1, admin, library). */
-import { migrate } from '../src/db/migrate.js';
+/** CLI: connect to MongoDB and run the first-boot seed (tenant 1, admin, library). */
+import { connectDb, closeDb } from '../src/db/index.js';
 import { seedInitial } from '../src/db/seed.js';
-import { closeDb } from '../src/db/index.js';
 
-migrate();
-seedInitial();
-closeDb();
+await connectDb();
+await seedInitial();
+await closeDb();
 console.log('seed complete');

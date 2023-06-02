@@ -1,7 +1,7 @@
 /**
  * Attachment domain logic: validate the owning prescription and file type,
  * store the bytes under uploads/<prescriptionId>/<uuid><ext>, and track metadata
- * in the database. Files are kept on disk (not in SQLite) so large lab reports
+ * in the database. Files are kept on disk (not in MongoDB) so large lab reports
  * never bloat the database or a backup.
  */
 import fs from 'node:fs';
@@ -16,9 +16,9 @@ import { NotFoundError, BadRequestError } from '../../lib/errors.js';
 export const list = (tenantId, prescriptionId) =>
   repo.listForPrescription(tenantId, prescriptionId);
 
-export function upload(tenantId, prescriptionId, file, label) {
+export async function upload(tenantId, prescriptionId, file, label) {
   if (!file || !file.originalname) throw new BadRequestError('no file');
-  if (!getPrescription(tenantId, prescriptionId)) {
+  if (!(await getPrescription(tenantId, prescriptionId))) {
     throw new NotFoundError('prescription not found');
   }
   const originalName = path.basename(file.originalname);
@@ -32,7 +32,7 @@ export function upload(tenantId, prescriptionId, file, label) {
   const storedName = `${randomUUID().replace(/-/g, '')}${ext}`;
   fs.writeFileSync(path.join(dir, storedName), file.buffer);
 
-  const id = repo.insertAttachment({
+  const id = await repo.insertAttachment({
     prescription_id: prescriptionId,
     filename: storedName,
     original_name: originalName,
@@ -46,16 +46,16 @@ export function upload(tenantId, prescriptionId, file, label) {
 }
 
 /** Resolve an attachment to an on-disk path for streaming back to the client. */
-export function resolveFile(tenantId, id) {
-  const row = repo.getFull(tenantId, id);
+export async function resolveFile(tenantId, id) {
+  const row = await repo.getFull(tenantId, id);
   if (!row) throw new NotFoundError('attachment not found');
   const filePath = path.join(config.paths.uploads, String(row.prescription_id), row.filename);
   if (!fs.existsSync(filePath)) throw new NotFoundError('file missing');
   return { row, filePath };
 }
 
-export function remove(tenantId, id) {
-  const row = repo.getFull(tenantId, id);
+export async function remove(tenantId, id) {
+  const row = await repo.getFull(tenantId, id);
   if (!row) throw new NotFoundError('attachment not found');
   const filePath = path.join(config.paths.uploads, String(row.prescription_id), row.filename);
   try {
@@ -63,5 +63,5 @@ export function remove(tenantId, id) {
   } catch {
     // best-effort: the row goes regardless
   }
-  repo.deleteAttachment(tenantId, id);
+  await repo.deleteAttachment(tenantId, id);
 }

@@ -1,54 +1,29 @@
-/** Data access for condition `templates`. Tenant-scoped. */
-import { getDb } from '../../db/index.js';
+/** Data access for condition `templates`. Tenant-scoped. MongoDB version. */
+import { Template } from '../../models/clinical.js';
+import { nextId } from '../../db/counters.js';
+import { CLEAN, like } from '../../db/repo-helpers.js';
 
 export function listTemplates(tenantId, q) {
-  const db = getDb();
+  const filter = { tenant_id: tenantId };
   if (q) {
-    const like = `%${q}%`;
-    return db
-      .prepare(
-        `SELECT * FROM templates
-         WHERE tenant_id = ? AND (name LIKE ? OR category LIKE ? OR diagnosis LIKE ?)
-         ORDER BY name`,
-      )
-      .all(tenantId, like, like, like);
+    const rx = like(q);
+    filter.$or = [{ name: rx }, { category: rx }, { diagnosis: rx }];
   }
-  return db
-    .prepare('SELECT * FROM templates WHERE tenant_id = ? ORDER BY category, name')
-    .all(tenantId);
+  const sort = q ? { name: 1 } : { category: 1, name: 1 };
+  return Template.find(filter).select(CLEAN).sort(sort).lean();
 }
 
 export const getTemplate = (tenantId, id) =>
-  getDb().prepare('SELECT * FROM templates WHERE id = ? AND tenant_id = ?').get(id, tenantId) ?? null;
+  Template.findOne({ id, tenant_id: tenantId }).select(CLEAN).lean();
 
-export function insertTemplate(row) {
-  return getDb()
-    .prepare(
-      `INSERT INTO templates
-       (name, category, chief_complaints, diagnosis, investigations, advice,
-        items_json, lang, chief_complaints_bn, diagnosis_bn, investigations_bn,
-        advice_bn, items_json_bn, system_managed, tenant_id, created_at, updated_at)
-       VALUES (@name,@category,@chief_complaints,@diagnosis,@investigations,@advice,
-               @items_json,@lang,@chief_complaints_bn,@diagnosis_bn,@investigations_bn,
-               @advice_bn,@items_json_bn,1,@tenant_id,@created_at,@updated_at)`,
-    )
-    .run(row).lastInsertRowid;
+export async function insertTemplate(row) {
+  const id = await nextId('templates');
+  await Template.create({ ...row, id });
+  return id;
 }
 
-export function updateTemplate(tenantId, id, row) {
-  return getDb()
-    .prepare(
-      `UPDATE templates SET
-         name=@name, category=@category, chief_complaints=@chief_complaints,
-         diagnosis=@diagnosis, investigations=@investigations, advice=@advice,
-         items_json=@items_json, lang=@lang, chief_complaints_bn=@chief_complaints_bn,
-         diagnosis_bn=@diagnosis_bn, investigations_bn=@investigations_bn,
-         advice_bn=@advice_bn, items_json_bn=@items_json_bn, system_managed=0,
-         updated_at=@updated_at
-       WHERE id=@id AND tenant_id=@tenant_id`,
-    )
-    .run({ ...row, id, tenant_id: tenantId });
-}
+export const updateTemplate = (tenantId, id, row) =>
+  Template.updateOne({ id, tenant_id: tenantId }, { $set: row });
 
 export const deleteTemplate = (tenantId, id) =>
-  getDb().prepare('DELETE FROM templates WHERE id = ? AND tenant_id = ?').run(id, tenantId);
+  Template.deleteOne({ id, tenant_id: tenantId });

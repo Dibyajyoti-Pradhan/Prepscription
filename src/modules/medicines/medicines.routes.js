@@ -12,21 +12,21 @@ medicinesRouter.get(
   '/',
   validateQuery(listQuerySchema),
   asyncHandler(async (req, res) => {
-    res.json(service.list(req.tenantId, req.valid.query));
+    res.json(await service.list(req.tenantId, req.valid.query));
   }),
 );
 
 medicinesRouter.get(
   '/templates_index',
   asyncHandler(async (req, res) => {
-    res.json(service.templatesIndex(req.tenantId));
+    res.json(await service.templatesIndex(req.tenantId));
   }),
 );
 
 medicinesRouter.get(
   '/recent',
   asyncHandler(async (req, res) => {
-    res.json(service.recent(req.tenantId));
+    res.json(await service.recent(req.tenantId));
   }),
 );
 
@@ -34,8 +34,8 @@ medicinesRouter.post(
   '/',
   validateBody(medicineSchema),
   asyncHandler(async (req, res) => {
-    const med = service.create(req.tenantId, req.valid.body);
-    audit(req, 'info', 'medicine', `Added medicine: ${med.name}`);
+    const med = await service.create(req.tenantId, req.valid.body);
+    await audit(req, 'info', 'medicine', `Added medicine: ${med.name}`);
     res.json(med);
   }),
 );
@@ -44,8 +44,8 @@ medicinesRouter.put(
   '/:id(\\d+)',
   validateBody(medicineSchema),
   asyncHandler(async (req, res) => {
-    const med = service.update(req.tenantId, Number(req.params.id), req.valid.body);
-    audit(req, 'info', 'medicine', `Edited medicine: ${med.name}`);
+    const med = await service.update(req.tenantId, Number(req.params.id), req.valid.body);
+    await audit(req, 'info', 'medicine', `Edited medicine: ${med.name}`);
     res.json(med);
   }),
 );
@@ -53,8 +53,8 @@ medicinesRouter.put(
 medicinesRouter.delete(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    const med = service.remove(req.tenantId, Number(req.params.id));
-    audit(req, 'warn', 'medicine', `Deleted medicine: ${med.name}`);
+    const med = await service.remove(req.tenantId, Number(req.params.id));
+    await audit(req, 'warn', 'medicine', `Deleted medicine: ${med.name}`);
     res.json({ ok: true });
   }),
 );
@@ -65,6 +65,6 @@ calcDoseRouter.post(
   '/',
   validateBody(calcDoseSchema),
   asyncHandler(async (req, res) => {
-    res.json(service.calcDose(req.valid.body));
+    res.json(await service.calcDose(req.valid.body));
   }),
 );

@@ -1,77 +1,79 @@
-/** Aggregation queries for the sidebar counts and the dashboard. Tenant-scoped. */
-import { getDb } from '../../db/index.js';
+/** Aggregation queries for the sidebar counts and the dashboard (MongoDB). */
+import { Patient, Prescription, Template, Medicine, Snippet } from '../../models/clinical.js';
+import { ProductUpdate } from '../../models/platform.js';
+import { nowIso } from '../../lib/time.js';
 
-const count = (sql, ...args) => getDb().prepare(sql).get(...args).c;
+const MODELS = { patients: Patient, prescriptions: Prescription, templates: Template, medicines: Medicine };
 
-export const countTable = (table, tenantId) =>
-  count(`SELECT COUNT(*) AS c FROM ${table} WHERE tenant_id = ?`, tenantId);
+export const countTable = (table, tenantId) => MODELS[table].countDocuments({ tenant_id: tenantId });
 
-export const countSnippetRows = (tenantId) =>
-  count('SELECT COUNT(*) AS c FROM snippets WHERE tenant_id = ?', tenantId);
+export const countSnippetRows = (tenantId) => Snippet.countDocuments({ tenant_id: tenantId });
 
-export const countTemplateNoteFields = (tenantId) =>
-  count(
-    `SELECT
-       (SELECT COUNT(*) FROM templates WHERE tenant_id = ? AND TRIM(chief_complaints) != '') +
-       (SELECT COUNT(*) FROM templates WHERE tenant_id = ? AND TRIM(diagnosis)        != '') +
-       (SELECT COUNT(*) FROM templates WHERE tenant_id = ? AND TRIM(investigations)   != '') +
-       (SELECT COUNT(*) FROM templates WHERE tenant_id = ? AND TRIM(advice)           != '') AS c`,
-    tenantId, tenantId, tenantId, tenantId,
-  );
+export async function countTemplateNoteFields(tenantId) {
+  // Sum of templates whose chief_complaints / diagnosis / investigations / advice
+  // contain a non-whitespace character (mirrors the SQL TRIM(x) != '').
+  const nonBlank = { $regex: /\S/ };
+  const [c1, c2, c3, c4] = await Promise.all([
+    Template.countDocuments({ tenant_id: tenantId, chief_complaints: nonBlank }),
+    Template.countDocuments({ tenant_id: tenantId, diagnosis: nonBlank }),
+    Template.countDocuments({ tenant_id: tenantId, investigations: nonBlank }),
+    Template.countDocuments({ tenant_id: tenantId, advice: nonBlank }),
+  ]);
+  return c1 + c2 + c3 + c4;
+}
 
 export const countUnreadUpdates = (lastSeen) =>
-  count(
-    `SELECT COUNT(*) AS c FROM product_updates
-     WHERE id > ? AND datetime(published_at) <= datetime('now')`,
-    lastSeen,
-  );
+  ProductUpdate.countDocuments({ id: { $gt: lastSeen }, published_at: { $lte: nowIso() } });
 
 export const countRxOn = (tenantId, date) =>
-  count('SELECT COUNT(*) AS c FROM prescriptions WHERE tenant_id = ? AND visit_date = ?', tenantId, date);
+  Prescription.countDocuments({ tenant_id: tenantId, visit_date: date });
 
 export const countRxSince = (tenantId, date) =>
-  count('SELECT COUNT(*) AS c FROM prescriptions WHERE tenant_id = ? AND visit_date >= ?', tenantId, date);
+  Prescription.countDocuments({ tenant_id: tenantId, visit_date: { $gte: date } });
 
-export const countNewPatients = (tenantId, weekAgo) =>
-  count(
-    `SELECT COUNT(*) AS c FROM (
-       SELECT patient_id, MIN(visit_date) AS first_visit
-       FROM prescriptions WHERE tenant_id = ? GROUP BY patient_id
-     ) WHERE first_visit >= ?`,
-    tenantId, weekAgo,
-  );
+export async function countNewPatients(tenantId, weekAgo) {
+  const rows = await Prescription.aggregate([
+    { $match: { tenant_id: tenantId } },
+    { $group: { _id: '$patient_id', first: { $min: '$visit_date' } } },
+    { $match: { first: { $gte: weekAgo } } },
+    { $count: 'c' },
+  ]);
+  return rows[0]?.c ?? 0;
+}
 
-export const countReturningPatients = (tenantId, weekAgo) =>
-  count(
-    `SELECT COUNT(DISTINCT recent.patient_id) AS c
-     FROM prescriptions recent
-     WHERE recent.tenant_id = ? AND recent.visit_date >= ?
-       AND EXISTS (
-         SELECT 1 FROM prescriptions older
-         WHERE older.tenant_id = ? AND older.patient_id = recent.patient_id
-           AND older.visit_date < ?)`,
-    tenantId, weekAgo, tenantId, weekAgo,
-  );
+export async function countReturningPatients(tenantId, weekAgo) {
+  const rows = await Prescription.aggregate([
+    { $match: { tenant_id: tenantId } },
+    { $group: { _id: '$patient_id', maxd: { $max: '$visit_date' }, mind: { $min: '$visit_date' } } },
+    { $match: { maxd: { $gte: weekAgo }, mind: { $lt: weekAgo } } },
+    { $count: 'c' },
+  ]);
+  return rows[0]?.c ?? 0;
+}
 
-export const topDiagnoses = (tenantId, weekAgo) =>
-  getDb()
-    .prepare(
-      `SELECT TRIM(diagnosis) AS dx, COUNT(*) AS c FROM prescriptions
-       WHERE tenant_id = ? AND visit_date >= ? AND TRIM(diagnosis) != ''
-       GROUP BY LOWER(TRIM(diagnosis)) ORDER BY c DESC, dx ASC LIMIT 6`,
-    )
-    .all(tenantId, weekAgo);
+export async function topDiagnoses(tenantId, weekAgo) {
+  return Prescription.aggregate([
+    { $match: { tenant_id: tenantId, visit_date: { $gte: weekAgo }, diagnosis: { $regex: /\S/ } } },
+    { $project: { dx: { $trim: { input: '$diagnosis' } } } },
+    { $group: { _id: { $toLower: '$dx' }, dx: { $first: '$dx' }, c: { $sum: 1 } } },
+    { $sort: { c: -1, dx: 1 } },
+    { $limit: 6 },
+  ]);
+}
 
 export const itemsSince = (tenantId, weekAgo) =>
-  getDb()
-    .prepare('SELECT items_json FROM prescriptions WHERE tenant_id = ? AND visit_date >= ?')
-    .all(tenantId, weekAgo);
+  Prescription.find({ tenant_id: tenantId, visit_date: { $gte: weekAgo } })
+    .select('items_json -_id')
+    .lean();
 
-export const recentPrescriptions = (tenantId) =>
-  getDb()
-    .prepare(
-      `SELECT p.id, p.rx_number, p.visit_date, p.diagnosis, p.patient_id, pat.name AS patient_name
-       FROM prescriptions p JOIN patients pat ON pat.id = p.patient_id
-       WHERE p.tenant_id = ? ORDER BY p.id DESC LIMIT 8`,
-    )
-    .all(tenantId);
+export async function recentPrescriptions(tenantId) {
+  const rows = await Prescription.find({ tenant_id: tenantId })
+    .select('id rx_number visit_date diagnosis patient_id -_id')
+    .sort({ id: -1 })
+    .limit(8)
+    .lean();
+  const ids = [...new Set(rows.map((r) => r.patient_id))];
+  const patients = await Patient.find({ id: { $in: ids }, tenant_id: tenantId }).select('id name -_id').lean();
+  const nameById = new Map(patients.map((p) => [p.id, p.name]));
+  return rows.map((r) => ({ ...r, patient_name: nameById.get(r.patient_id) ?? null }));
+}

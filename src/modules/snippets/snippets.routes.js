@@ -46,9 +46,9 @@ snippetsRouter.get(
     const field = req.query.field ? String(req.query.field) : '';
     if (field) {
       if (!ALLOWED_FIELDS.includes(field)) throw new BadRequestError('invalid field');
-      return res.json(repo.listByField(req.tenantId, field));
+      return res.json(await repo.listByField(req.tenantId, field));
     }
-    res.json(repo.listAll(req.tenantId));
+    res.json(await repo.listAll(req.tenantId));
   }),
 );
 
@@ -58,9 +58,9 @@ snippetsRouter.post(
   asyncHandler(async (req, res) => {
     const d = req.valid.body;
     const ts = nowIso();
-    const id = repo.insertSnippet({ ...d, tenant_id: req.tenantId, created_at: ts, updated_at: ts });
-    audit(req, 'info', 'snippet', `Added snippet: ${d.title}`);
-    res.json(repo.getSnippet(req.tenantId, id));
+    const id = await repo.insertSnippet({ ...d, tenant_id: req.tenantId, created_at: ts, updated_at: ts });
+    await audit(req, 'info', 'snippet', `Added snippet: ${d.title}`);
+    res.json(await repo.getSnippet(req.tenantId, id));
   }),
 );
 
@@ -69,22 +69,22 @@ snippetsRouter.put(
   validateBody(updateSchema),
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
-    const existing = repo.getSnippet(req.tenantId, id);
+    const existing = await repo.getSnippet(req.tenantId, id);
     if (!existing) throw new BadRequestError('snippet not found');
     const d = req.valid.body;
     const lang = d.lang === 'en' || d.lang === 'bn' ? d.lang : existing.lang;
-    repo.updateSnippet(req.tenantId, id, {
+    await repo.updateSnippet(req.tenantId, id, {
       title: d.title, body: d.body, lang, title_bn: d.title_bn, body_bn: d.body_bn,
       updated_at: nowIso(),
     });
-    res.json(repo.getSnippet(req.tenantId, id));
+    res.json(await repo.getSnippet(req.tenantId, id));
   }),
 );
 
 snippetsRouter.post(
   '/:id(\\d+)/use',
   asyncHandler(async (req, res) => {
-    repo.incrementUse(req.tenantId, Number(req.params.id));
+    await repo.incrementUse(req.tenantId, Number(req.params.id));
     res.json({ ok: true });
   }),
 );
@@ -92,9 +92,9 @@ snippetsRouter.post(
 snippetsRouter.delete(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    const s = repo.getSnippet(req.tenantId, Number(req.params.id));
-    repo.deleteSnippet(req.tenantId, Number(req.params.id));
-    if (s) audit(req, 'warn', 'snippet', `Deleted snippet: ${s.title}`);
+    const s = await repo.getSnippet(req.tenantId, Number(req.params.id));
+    await repo.deleteSnippet(req.tenantId, Number(req.params.id));
+    if (s) await audit(req, 'warn', 'snippet', `Deleted snippet: ${s.title}`);
     res.json({ ok: true });
   }),
 );

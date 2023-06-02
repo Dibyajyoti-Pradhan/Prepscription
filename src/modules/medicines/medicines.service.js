@@ -9,7 +9,8 @@ import { hydrateMedicine, serializeDoseRule, parseItems } from '../../lib/clinic
 import { calculateDose } from '../../lib/dose.js';
 import { nowIso, daysAgoIso } from '../../lib/time.js';
 
-export const list = (tenantId, opts) => repo.listMedicines(tenantId, opts).map(hydrateMedicine);
+export const list = async (tenantId, opts) =>
+  (await repo.listMedicines(tenantId, opts)).map(hydrateMedicine);
 
 const toRow = (tenantId, data) => ({
   name: data.name.toUpperCase(),
@@ -23,28 +24,28 @@ const toRow = (tenantId, data) => ({
   tenant_id: tenantId,
 });
 
-export function create(tenantId, data) {
-  const id = repo.insertMedicine({ ...toRow(tenantId, data), created_at: nowIso() });
-  return hydrateMedicine(repo.getMedicine(tenantId, id));
+export async function create(tenantId, data) {
+  const id = await repo.insertMedicine({ ...toRow(tenantId, data), created_at: nowIso() });
+  return hydrateMedicine(await repo.getMedicine(tenantId, id));
 }
 
-export function update(tenantId, id, data) {
-  if (!repo.getMedicine(tenantId, id)) throw new NotFoundError('medicine not found');
-  repo.updateMedicine(tenantId, id, toRow(tenantId, data));
-  return hydrateMedicine(repo.getMedicine(tenantId, id));
+export async function update(tenantId, id, data) {
+  if (!(await repo.getMedicine(tenantId, id))) throw new NotFoundError('medicine not found');
+  await repo.updateMedicine(tenantId, id, toRow(tenantId, data));
+  return hydrateMedicine(await repo.getMedicine(tenantId, id));
 }
 
-export function remove(tenantId, id) {
-  const existing = repo.getMedicine(tenantId, id);
+export async function remove(tenantId, id) {
+  const existing = await repo.getMedicine(tenantId, id);
   if (!existing) throw new NotFoundError('medicine not found');
-  repo.deleteMedicine(tenantId, id);
+  await repo.deleteMedicine(tenantId, id);
   return existing;
 }
 
 /** Map of MEDICINE_NAME (upper) → [template names that prescribe it]. */
-export function templatesIndex(tenantId) {
+export async function templatesIndex(tenantId) {
   const index = {};
-  for (const tpl of repo.allTemplatesItems(tenantId)) {
+  for (const tpl of await repo.allTemplatesItems(tenantId)) {
     for (const item of parseItems(tpl.items_json)) {
       const key = String(item.medicine || '').toUpperCase();
       if (!key) continue;
@@ -55,10 +56,10 @@ export function templatesIndex(tenantId) {
 }
 
 /** Medicines used in the last 90 days, top 20 by frequency, hydrated + use_count. */
-export function recent(tenantId) {
+export async function recent(tenantId) {
   const since = daysAgoIso(90);
   const counts = new Map();
-  for (const rx of repo.recentPrescriptionItems(tenantId, since)) {
+  for (const rx of await repo.recentPrescriptionItems(tenantId, since)) {
     for (const item of parseItems(rx.items_json)) {
       const name = String(item.medicine || '').toUpperCase();
       if (!name) continue;
@@ -71,17 +72,17 @@ export function recent(tenantId) {
 
   const result = [];
   for (const [name, useCount] of top) {
-    const row = repo.findByNameForTenant(tenantId, name);
+    const row = await repo.findByNameForTenant(tenantId, name);
     if (row) result.push({ ...hydrateMedicine(row), use_count: useCount });
   }
   return result;
 }
 
 /** Compute a dose for one medicine + patient context (calc_dose endpoint). */
-export function calcDose({ medicine_id, medicine_name, weight_kg, age_months }) {
+export async function calcDose({ medicine_id, medicine_name, weight_kg, age_months }) {
   let row = null;
-  if (medicine_id) row = repo.findById(medicine_id);
-  else if (medicine_name) row = repo.findByName(medicine_name);
+  if (medicine_id) row = await repo.findById(medicine_id);
+  else if (medicine_name) row = await repo.findByName(medicine_name);
   if (!row) throw new NotFoundError('medicine not found');
 
   const med = hydrateMedicine(row);

@@ -20,10 +20,10 @@ function presentItemsOnly(row) {
   return { ...rest, items: parseItems(items_json) };
 }
 
-export const list = (tenantId, q) => repo.listTemplates(tenantId, q).map(present);
+export const list = async (tenantId, q) => (await repo.listTemplates(tenantId, q)).map(present);
 
-export function get(tenantId, id) {
-  const row = repo.getTemplate(tenantId, id);
+export async function get(tenantId, id) {
+  const row = await repo.getTemplate(tenantId, id);
   if (!row) throw new NotFoundError('template not found');
   return present(row);
 }
@@ -50,24 +50,24 @@ function toRow(tenantId, data) {
   };
 }
 
-export function create(tenantId, data) {
+export async function create(tenantId, data) {
   const ts = nowIso();
-  const id = repo.insertTemplate({ ...toRow(tenantId, data), created_at: ts, updated_at: ts });
-  return presentItemsOnly(repo.getTemplate(tenantId, id));
+  const id = await repo.insertTemplate({ ...toRow(tenantId, data), created_at: ts, updated_at: ts });
+  return presentItemsOnly(await repo.getTemplate(tenantId, id));
 }
 
-export function update(tenantId, id, data) {
-  const existing = repo.getTemplate(tenantId, id);
+export async function update(tenantId, id, data) {
+  const existing = await repo.getTemplate(tenantId, id);
   if (!existing) throw new NotFoundError('template not found');
   // Preserve the stored language if the incoming value is not a known lang.
   const lang = data.lang === 'en' || data.lang === 'bn' ? data.lang : existing.lang;
-  repo.updateTemplate(tenantId, id, { ...toRow(tenantId, { ...data, lang }), updated_at: nowIso() });
-  return presentItemsOnly(repo.getTemplate(tenantId, id));
+  await repo.updateTemplate(tenantId, id, { ...toRow(tenantId, { ...data, lang }), updated_at: nowIso() });
+  return presentItemsOnly(await repo.getTemplate(tenantId, id));
 }
 
-export function remove(tenantId, id) {
-  const existing = repo.getTemplate(tenantId, id);
+export async function remove(tenantId, id) {
+  const existing = await repo.getTemplate(tenantId, id);
   if (!existing) throw new NotFoundError('template not found');
-  repo.deleteTemplate(tenantId, id);
+  await repo.deleteTemplate(tenantId, id);
   return existing;
 }

@@ -18,14 +18,14 @@ export const clinicRouter = Router();
 
 clinicRouter.get(
   '/clinic',
-  asyncHandler(async (req, res) => res.json(service.getSettings(req.tenantId))),
+  asyncHandler(async (req, res) => res.json(await service.getSettings(req.tenantId))),
 );
 
 clinicRouter.post(
   '/clinic',
   asyncHandler(async (req, res) => {
-    const settings = service.saveSettings(req.tenantId, req.body);
-    audit(req, 'info', 'settings', 'Updated clinic settings');
+    const settings = await service.saveSettings(req.tenantId, req.body);
+    await audit(req, 'info', 'settings', 'Updated clinic settings');
     res.json(settings);
   }),
 );
@@ -33,13 +33,13 @@ clinicRouter.post(
 clinicRouter.post(
   '/clinic/logo',
   upload.single('file'),
-  asyncHandler(async (req, res) => res.json(service.setLogo(req.tenantId, req.file))),
+  asyncHandler(async (req, res) => res.json(await service.setLogo(req.tenantId, req.file))),
 );
 
 clinicRouter.delete(
   '/clinic/logo',
   asyncHandler(async (req, res) => {
-    service.clearLogo(req.tenantId);
+    await service.clearLogo(req.tenantId);
     res.json({ ok: true });
   }),
 );
@@ -47,27 +47,27 @@ clinicRouter.delete(
 clinicRouter.post(
   '/clinic/signature',
   upload.single('file'),
-  asyncHandler(async (req, res) => res.json(service.setSignature(req.tenantId, req.file))),
+  asyncHandler(async (req, res) => res.json(await service.setSignature(req.tenantId, req.file))),
 );
 
 clinicRouter.delete(
   '/clinic/signature',
   asyncHandler(async (req, res) => {
-    service.clearSignature(req.tenantId);
+    await service.clearSignature(req.tenantId);
     res.json({ ok: true });
   }),
 );
 
 clinicRouter.get(
   '/specialty',
-  asyncHandler(async (req, res) => res.json(service.getSpecialty(req.tenantId))),
+  asyncHandler(async (req, res) => res.json(await service.getSpecialty(req.tenantId))),
 );
 
 clinicRouter.post(
   '/specialty',
   asyncHandler(async (req, res) => {
-    const result = service.setSpecialty(req.tenantId, String(req.body.specialty ?? '').trim());
-    audit(req, 'info', 'settings', `Specialty set to ${result.specialty}`);
+    const result = await service.setSpecialty(req.tenantId, String(req.body.specialty ?? '').trim());
+    await audit(req, 'info', 'settings', `Specialty set to ${result.specialty}`);
     res.json(result);
   }),
 );
@@ -76,11 +76,11 @@ clinicRouter.post(
 export const brandingRouter = Router();
 brandingRouter.get(
   '/clinic_logo',
-  asyncHandler(async (req, res) => res.sendFile(service.brandingPath(req.tenantId, 'logo'))),
+  asyncHandler(async (req, res) => res.sendFile(await service.brandingPath(req.tenantId, 'logo'))),
 );
 brandingRouter.get(
   '/clinic_signature',
   asyncHandler(async (req, res) =>
-    res.sendFile(service.brandingPath(req.tenantId, 'signature')),
+    res.sendFile(await service.brandingPath(req.tenantId, 'signature')),
   ),
 );

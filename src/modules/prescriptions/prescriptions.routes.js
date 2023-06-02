@@ -26,7 +26,7 @@ prescriptionsRouter.get(
     }
     const ym = `${year}-${String(month).padStart(2, '0')}`;
     const counts = {};
-    for (const row of repo.countsByDay(req.tenantId, ym)) counts[row.visit_date] = row.n;
+    for (const row of await repo.countsByDay(req.tenantId, ym)) counts[row.visit_date] = row.n;
     res.json({ year, month, counts });
   }),
 );
@@ -35,14 +35,14 @@ prescriptionsRouter.get(
   '/',
   validateQuery(listQuerySchema),
   asyncHandler(async (req, res) => {
-    res.json(service.list(req.tenantId, req.valid.query));
+    res.json(await service.list(req.tenantId, req.valid.query));
   }),
 );
 
 prescriptionsRouter.get(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    res.json(service.get(req.tenantId, Number(req.params.id)));
+    res.json(await service.get(req.tenantId, Number(req.params.id)));
   }),
 );
 
@@ -50,8 +50,8 @@ prescriptionsRouter.post(
   '/',
   validateBody(createPrescriptionSchema),
   asyncHandler(async (req, res) => {
-    const rx = service.create(req.tenantId, req.valid.body);
-    audit(req, 'info', 'rx', `Created ${rx.rx_number}`);
+    const rx = await service.create(req.tenantId, req.valid.body);
+    await audit(req, 'info', 'rx', `Created ${rx.rx_number}`);
     res.json(rx);
   }),
 );
@@ -60,8 +60,8 @@ prescriptionsRouter.put(
   '/:id(\\d+)',
   validateBody(updatePrescriptionSchema),
   asyncHandler(async (req, res) => {
-    const rx = service.update(req.tenantId, Number(req.params.id), req.valid.body);
-    audit(req, 'info', 'rx', `Edited ${rx.rx_number}`);
+    const rx = await service.update(req.tenantId, Number(req.params.id), req.valid.body);
+    await audit(req, 'info', 'rx', `Edited ${rx.rx_number}`);
     res.json(rx);
   }),
 );
@@ -69,8 +69,8 @@ prescriptionsRouter.put(
 prescriptionsRouter.delete(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    const rx = service.remove(req.tenantId, Number(req.params.id));
-    audit(req, 'warn', 'rx', `Deleted ${rx.rx_number}`, {
+    const rx = await service.remove(req.tenantId, Number(req.params.id));
+    await audit(req, 'warn', 'rx', `Deleted ${rx.rx_number}`, {
       details: `patient ${rx.patient_name}`,
     });
     res.json({ ok: true });
