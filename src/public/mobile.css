@@ -1,0 +1,1758 @@
+/* ============================================================================
+   Clinic — mobile.css  (Naadi v2.0 — iOS HIG)
+   ----------------------------------------------------------------------------
+   Goal: a phone UI that reads as a true iOS app, not a phone-sized website.
+   Source of truth: Apple Human Interface Guidelines (developer.apple.com/design).
+
+   Design system pillars
+     • SF Pro type stack with iOS-aligned scale (Large Title / Title / Body…).
+     • Semantic color tokens (systemBlue, secondaryLabel, separator, fill, …)
+       — light + dark mode, mapped 1:1 to UIColor names so future engineers can
+       reason about them without re-reading every file.
+     • Inset grouped lists. The single most recognisable iOS pattern: a white
+       (or elevated) container with hairline-separated rows, eyebrow header
+       above each group. Replaces the previous "stack of card rows" treatment.
+     • Translucent navigation + tab bars with vibrancy blur.
+     • Spring motion (cubic-bezier(0.32, 0.72, 0, 1)) for tap, sheet slide,
+       chevron presses — the curve UIKit ships.
+     • Large-title topbar — page name lives big, then content. The brand bar
+       above sits as a compact nav-title, like UINavigationController.
+
+   Scope
+     All rules are gated by both `@media (max-width: 768px)` AND
+     `body[data-mobile="1"]` (set by app.js based on the viewport check), so
+     desktop layout is never touched.
+
+   Naming
+     .mob-*        mobile-only chrome injected by app.js (tabbar, brandbar).
+     .ios-*        helper classes for the iOS pattern surfaces (added if/when
+                   markup needs them; currently we lean on existing classes).
+     others (.tbl, .card, .topbar, .field, .btn) are desktop classes that get
+     remapped to the iOS look here without touching style.css.
+   ============================================================================ */
+
+/* ============================================================================
+   1. Default hide for the mobile chrome — re-enabled inside the media query
+      for body[data-mobile="1"] only. Prevents any leak onto desktop or the
+      tablet-landscape fallback.
+   ============================================================================ */
+.mob-tabbar,
+.mob-brandbar { display: none; }
+
+@media (max-width: 768px) {
+
+  /* ============================================================================
+     2. Design tokens — Naadi mobile (warm cream + apothecary teal).
+        Token NAMES still mirror Apple's UIColor pattern so the rules below
+        keep working unchanged; only the COLOR VALUES are reskinned to the
+        warm Naadi palette. This is the deliberate trade-off — keep the
+        battle-tested mobile chrome from before, dressed in the new look.
+     ============================================================================ */
+  body[data-mobile="1"] {
+    /* — Surfaces (warm cream paper) — */
+    --ios-bg:              #f4eee2;                  /* paper */
+    --ios-bg-elevated:     #faf5ea;                  /* vellum (cards) */
+    --ios-bg-tertiary:     #ede6d6;                  /* paper-deep (recessed) */
+
+    /* — Fills (tinted controls, pressed states) — warm taupe — */
+    --ios-fill:            rgba(58, 52, 44, 0.16);
+    --ios-fill-2:          rgba(58, 52, 44, 0.12);
+    --ios-fill-3:          rgba(58, 52, 44, 0.08);
+    --ios-fill-4:          rgba(58, 52, 44, 0.05);
+
+    /* — Labels (ink, never pure black) — */
+    --ios-label:           #2a241d;                  /* ink */
+    --ios-label-2:         #5b5147;                  /* ink-soft */
+    --ios-label-3:         #8a7f6f;                  /* ink-mute */
+    --ios-label-4:         #b3a994;                  /* ink-faint */
+
+    /* — Separators — warm taupe hairlines — */
+    --ios-separator:       rgba(42, 36, 29, 0.16);
+    --ios-separator-op:    #d9cdb6;                  /* rule */
+
+    /* — System accent — apothecary teal replaces iOS blue — */
+    --ios-blue:            #1f5754;                  /* teal */
+    --ios-blue-soft:       rgba(31, 87, 84, 0.14);
+    --ios-blue-press:      rgba(31, 87, 84, 0.22);
+    --ios-red:             #7a3328;                  /* desaturated oxblood */
+    --ios-red-soft:        rgba(122, 51, 40, 0.12);
+    --ios-orange:          #8a6526;                  /* warm amber */
+    --ios-yellow:          #b17f2a;
+    --ios-green:           #4f6b3a;                  /* moss */
+    --ios-purple:          #5a3d6b;
+    --ios-gray:            #8a7f6f;                  /* ink-mute */
+    --ios-gray-2:          #a09583;
+    --ios-gray-3:          #b3a994;                  /* ink-faint */
+    --ios-gray-4:          #c5b89c;                  /* rule-strong */
+    --ios-gray-5:          #d9cdb6;                  /* rule */
+    --ios-gray-6:          #ede6d6;                  /* paper-deep */
+
+    /* — Radii — */
+    --ios-r-row:           10px;                     /* inset grouped row */
+    --ios-r-card:          14px;                     /* container card */
+    --ios-r-btn:           12px;                     /* button */
+    --ios-r-pill:          999px;                    /* capsule */
+    --ios-r-sheet:         18px;                     /* bottom sheet top */
+
+    /* — Motion — */
+    --ios-spring:          cubic-bezier(0.32, 0.72, 0, 1);   /* UIKit standard */
+    --ios-ease-out:        cubic-bezier(0.16, 1, 0.3, 1);
+    --ios-ease-in:         cubic-bezier(0.7, 0, 0.84, 0);
+
+    /* — Vibrancy — */
+    --ios-blur:            saturate(180%) blur(20px);
+    --ios-blur-strong:     saturate(180%) blur(30px);
+
+    /* — Bar background (translucent material) — */
+    --ios-bar-bg:          rgba(248, 248, 248, 0.80);
+    --ios-bar-border:      rgba(0, 0, 0, 0.10);
+
+    /* — Type scale (iOS Dynamic Type defaults) — */
+    --ios-t-large-title:   34px;
+    --ios-t-title-1:       28px;
+    --ios-t-title-2:       22px;
+    --ios-t-title-3:       20px;
+    --ios-t-headline:      17px;
+    --ios-t-body:          17px;
+    --ios-t-callout:       16px;
+    --ios-t-subhead:       15px;
+    --ios-t-footnote:      13px;
+    --ios-t-caption-1:     12px;
+    --ios-t-caption-2:     11px;
+
+    /* — Naadi accent — single apothecary-teal solid, never a gradient.
+       Reserve the accent for the compose action ("+" disc, Save & Print,
+       calendar selected day) and the focused-row edge. Tokens still named
+       *-grad for compatibility with the existing rules below. */
+    --accent-grad:         #1f5754;
+    --accent-grad-press:   #143832;
+    --accent-grad-soft:    rgba(31, 87, 84, 0.16);
+    --accent-glow:         0 1px 0 rgba(60, 45, 20, 0.04),
+                           0 14px 36px -12px rgba(60, 45, 20, 0.16);
+    --accent-glow-soft:    0 1px 0 rgba(60, 45, 20, 0.03),
+                           0 6px 18px -10px rgba(60, 45, 20, 0.10);
+
+    /* Vibrancy materials — three thicknesses for layered depth (visionOS).
+       Use thin on dock chrome, thick on bars + sheets, deep on hero scrim. */
+    --mat-thin:            saturate(160%) blur(12px);
+    --mat-thick:           saturate(180%) blur(28px);
+    --mat-deep:            saturate(180%) blur(40px);
+
+    /* Display-weight numerals + hero type — for the "main character" moment
+       on dashboard greeting and vitals chips. Tabular nums via
+       font-variant-numeric so digits stay column-aligned. */
+    --ios-t-hero:          44px;
+    --ios-t-numeric-xl:    28px;
+    --weight-hero:         760;
+
+    /* Spring variants — UIKit's standard plus an Apple-Fitness-pop bouncy
+       and a gentle soft for sheets. */
+    --ios-spring-bouncy:   cubic-bezier(0.22, 1.4, 0.36, 1);
+    --ios-spring-snappy:   cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ios-spring-soft:     cubic-bezier(0.16, 1, 0.3, 1);
+
+    background: var(--ios-bg);
+    color: var(--ios-label);
+    /* Hind Siliguri added back as a per-glyph fallback for Bengali — Apple
+       fonts cover Latin; Hind Siliguri picks up Bengali codepoints on
+       devices without a Bengali system font (cf. style.css:11-31). */
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+                 "Helvetica Neue", system-ui, "Segoe UI", Roboto,
+                 "Hind Siliguri", sans-serif;
+    -webkit-text-size-adjust: 100%;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    /* Tap highlight off — we paint our own press states. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* App shell: single column, full-bleed background. */
+  body[data-mobile="1"] .app {
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--ios-bg);
+  }
+
+  /* Main content: clears the (44pt) brand bar at top + (~83pt) tabbar at
+     bottom. Safe-area inset absorbed by the bars themselves; here we only
+     buffer the tabbar's bottom-edge inset for the content. */
+  body[data-mobile="1"] .main {
+    padding: 60px 16px calc(96px + env(safe-area-inset-bottom, 0px));
+    width: 100%; min-width: 0;
+    background: transparent;
+    overscroll-behavior: contain;
+  }
+
+  /* The hamburger is desktop-fallback only; never show on phones. */
+  body[data-mobile="1"] .menu-btn { display: none !important; }
+
+  /* ============================================================================
+     3. Brand bar — UINavigationBar, compact form.
+        44pt high (ex safe-area), translucent material, hairline bottom edge.
+        The clinic name is the title; the small doctor name sits as a secondary
+        line right under it (we keep two-line because it carries identity, and
+        iOS does this in Mail accounts / multi-mailbox views).
+     ============================================================================ */
+  .mob-brandbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 90;
+    padding: 6px 16px 6px;
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+    background: var(--ios-bar-bg);
+    backdrop-filter: var(--ios-blur);
+    -webkit-backdrop-filter: var(--ios-blur);
+    border-bottom: 0.5px solid var(--ios-separator);
+    min-height: calc(44px + env(safe-area-inset-top, 0px));
+  }
+  .mob-brandbar .mob-brand {
+    flex: 1; min-width: 0;
+    font-size: var(--ios-t-headline);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ios-label);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.18;
+  }
+  .mob-brandbar .mob-brand small {
+    display: block;
+    font-size: var(--ios-t-caption-1);
+    font-weight: 500;
+    color: var(--ios-label-2);
+    letter-spacing: 0;
+    margin-top: 1px;
+  }
+  .mob-brandbar .mob-brand-search {
+    width: 32px; height: 32px;
+    border-radius: var(--ios-r-pill);
+    background: var(--ios-fill-3);
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ios-blue);
+    cursor: pointer;
+    transition: transform 100ms var(--ios-spring), background 120ms ease;
+  }
+  .mob-brandbar .mob-brand-search:active {
+    transform: scale(0.92);
+    background: var(--ios-fill);
+  }
+
+  body[data-mobile="1"] .mob-brandbar { display: flex; }
+  body:not([data-mobile="1"]) .mob-brandbar { display: none; }
+
+  /* On dashboard the large-title + greeting subsumes attribution — hide the
+     brand bar there and let the page own the top safe-area inset. */
+  body[data-mobile="1"][data-view="dashboard"] .mob-brandbar { display: none; }
+  body[data-mobile="1"][data-view="dashboard"] .main {
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  }
+
+  /* On new_visit the patient context bar takes over the top — same trick. */
+  body[data-mobile="1"][data-view="new_visit"] .mob-brandbar { display: none; }
+  body[data-mobile="1"][data-view="new_visit"] .main {
+    padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+
+  /* ============================================================================
+     4. Tab bar — UITabBar with vibrancy.
+        49pt high (ex safe-area), 5 tabs, compact icon + 10pt label.
+        The "+" tab is raised as a circular accent disc — the doctor's daily
+        action, made unmissable. Inside new_visit the tab bar hides entirely
+        (modal-sheet pattern, see §17).
+     ============================================================================ */
+  .mob-tabbar {
+    display: flex;
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    z-index: 100;
+    /* Naadi v3 — thicker vibrancy with a softer top hairline (was 0.5px solid
+       at 100% opacity; now ~30%). Real OS chrome reads as material thickness,
+       not "div with blur". */
+    background: var(--ios-bar-bg);
+    border-top: 0.5px solid color-mix(in srgb, var(--ios-separator) 60%, transparent);
+    backdrop-filter: var(--mat-thick);
+    -webkit-backdrop-filter: var(--mat-thick);
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
+    overflow: visible;     /* the raised + disc protrudes upward */
+  }
+  .mob-tabbar .mob-tab {
+    flex: 1 1 0;
+    min-height: 50px;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border: none;
+    background: transparent;
+    color: var(--ios-label-2);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    padding: 4px 2px;
+    cursor: pointer;
+    border-radius: var(--ios-r-btn);
+    transition: color 120ms ease, transform 100ms var(--ios-spring);
+  }
+  .mob-tabbar .mob-tab svg {
+    width: 26px; height: 26px;
+    stroke-width: 1.7;
+    transition: stroke-width 120ms ease;
+  }
+  .mob-tabbar .mob-tab.active {
+    color: var(--ios-blue);
+  }
+  .mob-tabbar .mob-tab.active svg {
+    stroke: var(--ios-blue);
+    stroke-width: 2.1;        /* SF-Symbol "filled" feel without two assets */
+  }
+  .mob-tabbar .mob-tab:not(.mob-tab--primary):active {
+    transform: scale(0.94);
+    color: var(--ios-label);
+  }
+
+  body[data-mobile="1"] .mob-tabbar { display: flex; }
+  body:not([data-mobile="1"]) .mob-tabbar { display: none; }
+
+  /* Floating "+" disc — the brand asset. Naadi v3 paints it with the signature
+     teal→indigo→violet gradient and the multi-layer accent glow. This is the
+     ONE place in the app that gets the gradient applied at full saturation,
+     so it reads as the compose action across every screen. */
+  body[data-mobile="1"] .mob-tab--primary {
+    color: var(--ios-label-2);
+    gap: 4px;
+  }
+  body[data-mobile="1"] .mob-tab--primary .mob-tab-disc {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    margin-top: -16px;
+    margin-bottom: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-grad);
+    box-shadow: var(--accent-glow);
+    color: #fff;
+    transition: transform 200ms var(--ios-spring-bouncy),
+                box-shadow 200ms ease;
+  }
+  body[data-mobile="1"] .mob-tab--primary .mob-tab-disc svg,
+  body[data-mobile="1"] .mob-tab--primary.active .mob-tab-disc svg {
+    width: 22px; height: 22px;
+    stroke: #fff;
+    stroke-width: 2.6;
+  }
+  body[data-mobile="1"] .mob-tab--primary:active .mob-tab-disc {
+    transform: scale(0.90);
+    background: var(--accent-grad-press);
+    box-shadow: var(--accent-glow-soft);
+  }
+  /* Active-tab icon micro-bounce (designer brief §5) — fires on every render
+     when the tab becomes active. 140ms scale 0.94 → 1.06 → 1.0. */
+  @keyframes mobTabActiveBounce {
+    0%   { transform: scale(0.94); }
+    55%  { transform: scale(1.08); }
+    100% { transform: scale(1.0); }
+  }
+  body[data-mobile="1"] .mob-tab.active:not(.mob-tab--primary) svg {
+    animation: mobTabActiveBounce 220ms var(--ios-spring-bouncy);
+  }
+
+  /* ============================================================================
+     5. Sidebar drawer (More) — kept for Templates / Medicines / Snippets /
+        Settings / Updates. Slides in from the left, dimmed backdrop.
+     ============================================================================ */
+  body[data-mobile="1"] .sidebar {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0; left: 0; bottom: 0;
+    width: min(86vw, 320px);
+    background: var(--ios-bg-elevated);
+    border-right: 0.5px solid var(--ios-separator);
+    transform: translateX(-100%);
+    transition: transform 0.30s var(--ios-spring);
+    z-index: 130;
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+  }
+  body[data-mobile="1"].sidebar-open .sidebar { transform: translateX(0); }
+  body[data-mobile="1"] .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.36);
+    z-index: 120;
+  }
+  body[data-mobile="1"].sidebar-open .sidebar-backdrop { display: block; }
+  body[data-mobile="1"] .sidebar .nav-item {
+    min-height: 48px;
+    padding: 12px 16px;
+    margin: 2px 8px;
+    border-radius: var(--ios-r-row);
+    font-size: var(--ios-t-callout);
+    color: var(--ios-label);
+  }
+  body[data-mobile="1"] .sidebar .nav-item.active {
+    background: var(--ios-blue-soft);
+    color: var(--ios-blue);
+  }
+  body[data-mobile="1"] .sidebar .brand {
+    padding: 8px 16px 16px;
+  }
+  body[data-mobile="1"] .sidebar .clinic-name {
+    font-size: var(--ios-t-headline);
+    font-weight: 700;
+    color: var(--ios-label);
+  }
+  body[data-mobile="1"] .sidebar .doctor-name {
+    font-size: var(--ios-t-footnote);
+    color: var(--ios-label-2);
+  }
+
+  /* ============================================================================
+     6. Topbar — Large Title pattern.
+        Page name renders BIG (34pt / 41 line-height, weight 700, letter-spacing
+        −0.022em). Subtitle sits as a 13pt secondary line. Below the title:
+        an action row that wraps when needed. The brand bar above remains the
+        nav-title context.
+     ============================================================================ */
+  body[data-mobile="1"] .topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin: 4px 0 18px;
+    padding: 0;
+  }
+  body[data-mobile="1"] .topbar h1 {
+    font-size: var(--ios-t-title-1);     /* 28pt — Title 1 */
+    line-height: 1.14;
+    letter-spacing: -0.022em;
+    font-weight: 700;
+    margin: 0;
+    color: var(--ios-label);
+  }
+  body[data-mobile="1"] .topbar .subtitle {
+    font-size: var(--ios-t-footnote);
+    color: var(--ios-label-2);
+    margin-top: 2px;
+    letter-spacing: -0.005em;
+  }
+  body[data-mobile="1"] .topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+  body[data-mobile="1"] .topbar-actions > * { min-height: 44px; }
+  body[data-mobile="1"] .topbar-actions .btn { flex: 1 1 auto; min-width: 0; }
+  body[data-mobile="1"] .topbar-actions .lang-toggle { flex: 0 0 auto; }
+
+  /* ============================================================================
+     7. Buttons.
+        Apple HIG button styles:
+         • Filled (primary)   — solid blue capsule, white text, 17pt semibold.
+         • Tinted (secondary) — blue tint background, blue text.
+         • Plain   (ghost)    — color-only, no background.
+        We reuse the existing .btn .primary .secondary .ghost classes so JS
+        doesn't change.
+     ============================================================================ */
+  body[data-mobile="1"] .btn {
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: var(--ios-r-btn);
+    font-size: var(--ios-t-subhead);
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    transition: transform 80ms ease-out,
+                background 120ms ease,
+                box-shadow 120ms ease;
+  }
+  body[data-mobile="1"] .btn.sm  { min-height: 38px; padding: 8px 14px;  font-size: var(--ios-t-footnote); }
+  body[data-mobile="1"] .btn.lg  { min-height: 50px; padding: 14px 20px; font-size: var(--ios-t-body);   font-weight: 700; }
+  body[data-mobile="1"] .btn:active { transform: scale(0.97); }
+
+  body[data-mobile="1"] .btn.primary {
+    background: var(--ios-blue);
+    color: #fff;
+    border: none;
+    box-shadow: 0 1px 2px rgba(0, 122, 255, 0.20);
+  }
+  body[data-mobile="1"] .btn.primary:active {
+    background: #0066d6;
+  }
+  body[data-mobile="1"] .btn.secondary {
+    background: var(--ios-blue-soft);
+    color: var(--ios-blue);
+    border: none;
+  }
+  body[data-mobile="1"] .btn.secondary:active {
+    background: var(--ios-blue-press);
+  }
+  body[data-mobile="1"] .btn.ghost {
+    background: transparent;
+    color: var(--ios-blue);
+    border: none;
+    font-weight: 500;
+  }
+  body[data-mobile="1"] .btn.ghost:active {
+    background: var(--ios-fill-4);
+  }
+  body[data-mobile="1"] .btn.danger,
+  body[data-mobile="1"] .btn.destructive {
+    background: var(--ios-red);
+    color: #fff;
+  }
+
+  /* ============================================================================
+     8. Inputs & fields.
+        Min 16pt font (anti-zoom on iOS). 44pt min height (touch). Soft fill
+        background, blue focus ring. Label sits as a footnote above the field.
+     ============================================================================ */
+  body[data-mobile="1"] input,
+  body[data-mobile="1"] textarea,
+  body[data-mobile="1"] select {
+    font-size: var(--ios-t-callout);    /* 16pt */
+    font-family: inherit;
+  }
+  body[data-mobile="1"] .field input,
+  body[data-mobile="1"] .field textarea,
+  body[data-mobile="1"] .field select,
+  body[data-mobile="1"] .input,
+  body[data-mobile="1"] input.input,
+  body[data-mobile="1"] textarea.input {
+    font-size: var(--ios-t-callout);
+    min-height: 44px;
+    border-radius: var(--ios-r-btn);
+    background: var(--ios-fill-4);
+    border: 1px solid transparent;
+    padding: 10px 14px;
+    color: var(--ios-label);
+  }
+  body[data-mobile="1"] .field textarea,
+  body[data-mobile="1"] textarea.input {
+    min-height: 90px;
+    line-height: 1.45;
+    padding: 12px 14px;
+  }
+  body[data-mobile="1"] .field input:focus,
+  body[data-mobile="1"] .field textarea:focus,
+  body[data-mobile="1"] .field select:focus,
+  body[data-mobile="1"] .input:focus {
+    background: var(--ios-bg-elevated);
+    border-color: var(--ios-blue);
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.18);
+    outline: none;
+  }
+  body[data-mobile="1"] .field-label,
+  body[data-mobile="1"] .field label {
+    font-size: var(--ios-t-caption-1);
+    font-weight: 600;
+    color: var(--ios-label-2);
+    letter-spacing: 0.01em;
+    text-transform: none;
+  }
+
+  /* ============================================================================
+     9. Cards — UIView-style elevated container.
+        Hairline border, no shadow (iOS doesn't shadow grouped containers).
+     ============================================================================ */
+  body[data-mobile="1"] .card {
+    background: var(--ios-bg-elevated);
+    border: 0.5px solid var(--ios-separator);
+    border-radius: var(--ios-r-card);
+    padding: 16px;
+    box-shadow: none;
+    margin-bottom: 14px;
+    transition: transform 140ms ease;
+  }
+  body[data-mobile="1"] .card-head {
+    margin-bottom: 12px;
+    padding: 0;
+    align-items: center;
+  }
+  body[data-mobile="1"] .card-head h2 {
+    font-size: var(--ios-t-headline);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ios-label);
+  }
+
+  /* ============================================================================
+     10. Tables → INSET GROUPED LISTS (the iOS pattern).
+         Convert <table class="tbl"> into a single elevated card containing
+         hairline-separated rows. The chevron `›` lives on .clickable rows.
+
+         BEFORE (Naadi v1.x): each <tr> was its own bordered pill with 8px
+         margin between rows. That's a "card list" pattern.
+         AFTER (v2.0 / iOS): one continuous container, hairlines between rows,
+         eyebrow label above each group. Like Settings, Mail, Contacts, Notes.
+     ============================================================================ */
+  body[data-mobile="1"] .tbl {
+    display: block;
+    width: 100%;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    margin-bottom: 24px;
+  }
+  body[data-mobile="1"] .tbl thead { display: none; }
+  body[data-mobile="1"] .tbl tbody {
+    display: block;
+    background: var(--ios-bg-elevated);
+    border-radius: var(--ios-r-card);
+    overflow: hidden;
+    box-shadow: 0 0 0 0.5px var(--ios-separator);
+  }
+  body[data-mobile="1"] .tbl tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    gap: 1px 12px;
+    align-items: center;
+    padding: 12px 16px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    margin: 0;
+    min-height: 56px;
+    position: relative;
+    transition: background 100ms ease;
+  }
+  /* Hairline separator inset 16pt from the left (iOS Settings convention). */
+  body[data-mobile="1"] .tbl tbody tr + tr::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 16px;
+    right: 0;
+    height: 0.5px;
+    background: var(--ios-separator);
+    pointer-events: none;
+  }
+  body[data-mobile="1"] .tbl tbody tr:hover { background: transparent; }
+  body[data-mobile="1"] .tbl tbody tr.clickable:active,
+  body[data-mobile="1"] .tbl tbody tr:active {
+    background: var(--ios-fill-4);
+  }
+  body[data-mobile="1"] .tbl tbody td {
+    display: block;
+    padding: 0;
+    border: none;
+    font-size: var(--ios-t-footnote);
+    line-height: 1.32;
+    color: var(--ios-label-2);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Title row — bold cell promoted to row title (17pt). */
+  body[data-mobile="1"] .tbl tbody td.bold {
+    grid-column: 1 / 2;
+    grid-row: 1 / 2;
+    font-size: var(--ios-t-headline);
+    font-weight: 600;
+    color: var(--ios-label);
+    letter-spacing: -0.005em;
+  }
+  /* Subtitle row — first non-bold metadata cell. */
+  body[data-mobile="1"] .tbl tbody td:not(.bold):not(.right) {
+    grid-column: 1 / 2;
+    grid-row: 2 / 3;
+    font-size: var(--ios-t-footnote);
+    color: var(--ios-label-2);
+  }
+  /* Multiple metadata cells collapse — second metadata cell hides on phone. */
+  body[data-mobile="1"] .tbl tbody td:not(.bold):not(.right) ~ td:not(.right):not(.bold) {
+    display: none;
+  }
+  /* Right cell holds actions; on most lists we collapse it for a clean
+     chevron-tap navigation, but list views opt-in with .tbl-actions when
+     they want to keep buttons. */
+  body[data-mobile="1"] .tbl tbody td.right {
+    grid-column: 2 / 3;
+    grid-row: 1 / span 2;
+    text-align: right;
+    align-self: center;
+  }
+  body[data-mobile="1"] .tbl tbody td.right .btn {
+    min-height: 32px;
+    padding: 4px 12px;
+    border-radius: 8px;
+    font-size: var(--ios-t-footnote);
+  }
+  body[data-mobile="1"] .tbl tbody td.bold .patient-link {
+    color: var(--ios-label);
+    text-decoration: none;
+  }
+
+  /* Disclosure chevron — applied to dashboard recent rx + patients list.
+     We hide the right cell entirely there and replace it with the iOS
+     chevron glyph. */
+  body[data-mobile="1"][data-view="dashboard"] .rx-recent-tbl tbody tr,
+  body[data-mobile="1"][data-view="patients"] .tbl tbody tr {
+    grid-template-columns: 1fr 14px;
+    cursor: pointer;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .rx-recent-tbl tbody td.right,
+  body[data-mobile="1"][data-view="patients"] .tbl tbody td.right {
+    display: none;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .rx-recent-tbl tbody tr::after,
+  body[data-mobile="1"][data-view="patients"] .tbl tbody tr::after {
+    content: "›";
+    grid-column: 2 / 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    justify-self: end;
+    font: 22px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui;
+    font-weight: 300;
+    color: var(--ios-label-3);
+    pointer-events: none;
+  }
+
+  /* ============================================================================
+     11. Search — UISearchBar look. Pill, soft fill, 17pt input.
+     ============================================================================ */
+  body[data-mobile="1"] .search { margin-bottom: 12px; }
+  body[data-mobile="1"] .search input {
+    border-radius: var(--ios-r-row);
+    background: var(--ios-fill-3);
+    border: 0.5px solid transparent;
+    height: 44px;
+    /* Left padding clears the .search::before magnifier glyph (sits at
+       left: 11px / width: 14px). Without 36px clearance the icon prints
+       over the first character of the placeholder. */
+    padding: 10px 16px 10px 36px;
+    font-size: var(--ios-t-callout);
+    color: var(--ios-label);
+  }
+  /* Re-center the magnifier vertically for the taller mobile input. */
+  body[data-mobile="1"] .search::before { left: 14px; }
+  body[data-mobile="1"] .search input::placeholder {
+    color: var(--ios-label-2);
+  }
+  body[data-mobile="1"] .search input:focus {
+    background: var(--ios-bg-elevated);
+    border-color: var(--ios-blue);
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.18);
+    outline: none;
+  }
+
+  /* ============================================================================
+     12. Modals & bottom sheets — UISheetPresentationController.
+         Non-confirm modals slide up from the bottom with a drag handle.
+         Confirm dialogs stay centered as alerts.
+     ============================================================================ */
+  body[data-mobile="1"] .modal-backdrop:not(.confirm-backdrop) {
+    align-items: flex-end;
+    padding: 0;
+  }
+  body[data-mobile="1"] .modal-backdrop:not(.confirm-backdrop) .modal {
+    border-radius: var(--ios-r-sheet) var(--ios-r-sheet) 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 92vh;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    /* Naadi v3 — true vibrancy: lower the surface opacity and apply a thick
+       material so blurred page content shows through the sheet (the post-
+       iOS-17 convention). */
+    background: color-mix(in srgb, var(--ios-bg-elevated) 80%, transparent);
+    backdrop-filter: var(--mat-thick);
+    -webkit-backdrop-filter: var(--mat-thick);
+    box-shadow: 0 -1px 0 color-mix(in srgb, var(--ios-separator) 40%, transparent);
+    animation: iosSheetUp 0.42s var(--ios-spring-bouncy);
+    position: relative;
+  }
+  /* Drag-handle hint at the top of the sheet — visual only. */
+  body[data-mobile="1"] .modal-backdrop:not(.confirm-backdrop) .modal::before {
+    content: "";
+    display: block;
+    width: 38px;
+    height: 5px;
+    border-radius: var(--ios-r-pill);
+    background: var(--ios-label-3);
+    margin: 6px auto 8px;
+  }
+  /* Gradient hairline just under the drag handle — the only colour on the
+     sheet, signals "this is a modal of *this* app" (designer §6). */
+  body[data-mobile="1"] .modal-backdrop:not(.confirm-backdrop) .modal::after {
+    content: "";
+    position: absolute;
+    top: 18px;
+    left: 16px;
+    right: 16px;
+    height: 1px;
+    background: var(--accent-grad);
+    opacity: 0.35;
+    pointer-events: none;
+  }
+  @keyframes iosSheetUp {
+    0%   { transform: translateY(48px); opacity: 0; }
+    60%  { transform: translateY(-4px); opacity: 1; }
+    100% { transform: translateY(0);    opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body[data-mobile="1"] .modal-backdrop:not(.confirm-backdrop) .modal {
+      animation: none;
+    }
+  }
+  /* Confirm/alert modal stays a centered card. */
+  body[data-mobile="1"] .modal {
+    border-radius: var(--ios-r-card);
+    margin: auto 16px;
+    background: var(--ios-bg-elevated);
+  }
+
+  /* ============================================================================
+     13. Dashboard — the home screen.
+         Hide desktop chrome (4-up stats grid, 2-up insights, eyebrow above
+         them), keep the greeting + hero search + recent feed.
+     ============================================================================ */
+  body[data-mobile="1"][data-view="dashboard"] .section-eyebrow,
+  body[data-mobile="1"][data-view="dashboard"] .grid-4,
+  body[data-mobile="1"][data-view="dashboard"] .grid-2 {
+    display: none !important;
+  }
+
+  /* Greeting — Naadi v3 "main character" moment.
+     Three radial gradients painted into a fixed `::before` of .main, slowly
+     drifting on an 18s loop. Sits behind everything (z-index:0) at low
+     opacity so type stays legible. The h1 itself becomes a 44px display-
+     weight headline with tighter tracking — closer to a magazine headline
+     than a UI title. The aurora is gated by prefers-reduced-motion, which
+     freezes the gradient in place but keeps the colour. */
+  body[data-mobile="1"][data-view="dashboard"] .main {
+    position: relative;
+    isolation: isolate;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .main::before {
+    content: "";
+    position: absolute;
+    inset: -10% -10% auto -10%;
+    height: 460px;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(48% 38% at 12% 18%,  rgba(0, 194, 184, 0.22) 0%, transparent 70%),
+      radial-gradient(46% 36% at 82% 28%,  rgba(79, 125, 255, 0.20) 0%, transparent 70%),
+      radial-gradient(54% 42% at 32% 88%,  rgba(138, 91, 255, 0.18) 0%, transparent 70%);
+    filter: blur(20px) saturate(140%);
+    animation: dashAurora 22s ease-in-out infinite alternate;
+  }
+  @keyframes dashAurora {
+    0%   { transform: translate3d(0, 0, 0) scale(1); }
+    50%  { transform: translate3d(-3%, 2%, 0) scale(1.04); }
+    100% { transform: translate3d(2%, -2%, 0) scale(0.98); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body[data-mobile="1"][data-view="dashboard"] .main::before {
+      animation: none;
+    }
+  }
+
+  body[data-mobile="1"][data-view="dashboard"] .topbar {
+    margin: 0 0 18px;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .topbar h1 {
+    font-size: var(--ios-t-hero);                     /* 44pt */
+    font-weight: var(--weight-hero);                   /* 760 — display weight */
+    font-variation-settings: "wght" 760;
+    line-height: 1.04;
+    letter-spacing: -0.032em;
+    /* Soft top-light gradient on the headline itself — lifts it off the
+       aurora without losing legibility. Falls back to solid label color
+       on browsers without background-clip:text support. */
+    background: linear-gradient(180deg,
+      var(--ios-label) 0%,
+      color-mix(in srgb, var(--ios-label) 86%, transparent) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: var(--ios-label);
+  }
+  body[data-mobile="1"][data-view="dashboard"] .topbar .subtitle {
+    font-size: var(--ios-t-footnote);
+    color: var(--ios-label-2);
+    margin-top: 6px;
+    letter-spacing: -0.005em;
+  }
+
+  /* Primary "+ New visit" CTA — full-width pill, the dashboard's anchor action.
+     Naadi v3: paints the brand gradient + multi-layer accent glow. Pairs with
+     the floating "+" disc (same gradient) and the Save & Print primary —
+     three "compose" surfaces, one visual language. */
+  body[data-mobile="1"][data-view="dashboard"] .topbar-actions {
+    flex-direction: column;
+    gap: 10px;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .topbar-actions .btn.primary {
+    width: 100%;
+    min-height: 56px;
+    font-size: var(--ios-t-body);
+    font-weight: 600;
+    border-radius: var(--ios-r-card);
+    background: var(--accent-grad);
+    box-shadow: var(--accent-glow);
+    letter-spacing: -0.01em;
+    border: none;
+    transition: transform 200ms var(--ios-spring-bouncy),
+                box-shadow 200ms ease;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .topbar-actions .btn.primary:active {
+    background: var(--accent-grad-press);
+    transform: scale(0.98);
+    box-shadow: var(--accent-glow-soft);
+  }
+
+  /* Hero search — Naadi v3 glass pill on the aurora. Translucent bg + thin
+     vibrancy lets the mesh gradient bleed through softly. Border picks up a
+     touch of the accent gradient via box-shadow (a 0.5px gradient ring). */
+  body[data-mobile="1"][data-view="dashboard"] .hero-search {
+    background: color-mix(in srgb, var(--ios-bg-elevated) 70%, transparent);
+    backdrop-filter: var(--mat-thin);
+    -webkit-backdrop-filter: var(--mat-thin);
+    border: 0.5px solid color-mix(in srgb, var(--ios-separator) 80%, transparent);
+    border-radius: var(--ios-r-card);
+    padding: 0 18px;
+    margin: 0 0 22px;
+    height: 54px;
+    display: flex;
+    align-items: center;
+    transition: transform 100ms ease, background 120ms ease, border-color 120ms ease;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  body[data-mobile="1"][data-view="dashboard"] .hero-search:focus-within {
+    border-color: rgba(79, 125, 255, 0.55);
+    box-shadow: 0 0 0 3px rgba(79, 125, 255, 0.18);
+  }
+  body[data-mobile="1"][data-view="dashboard"] .hero-search input {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0 0 0 10px;
+    height: 48px;
+    font-size: var(--ios-t-callout);
+    color: var(--ios-label);
+    flex: 1;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .hero-search input::placeholder {
+    color: var(--ios-label-2);
+  }
+  body[data-mobile="1"][data-view="dashboard"] .hero-search .kbd,
+  body[data-mobile="1"] .hero-search .kbd { display: none !important; }
+  body[data-mobile="1"][data-view="dashboard"] .hero-search .search-icon {
+    display: inline-flex;
+    color: var(--ios-label-2);
+  }
+  body[data-mobile="1"][data-view="dashboard"] .hero-search .search-icon svg {
+    width: 18px; height: 18px;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .hero-search:active {
+    transform: scale(0.997);
+    background: var(--ios-fill-4);
+  }
+
+  /* Recent rx feed — the outer .card chrome dissolves on dashboard so each
+     Today/Earlier <tbl> is its own grouped card. The "Recent prescriptions"
+     h2 is hidden because the inner section-eyebrows already title each group. */
+  body[data-mobile="1"][data-view="dashboard"] .card:has(.rx-recent-tbl) {
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    box-shadow: none;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .card:has(.rx-recent-tbl) > .card-head {
+    display: none;
+  }
+
+  /* Inline section eyebrow inside the recent feed (Today · 2 visits / Earlier).
+     The JS sets `style="margin: 0 0 10px; padding: 0"` inline; we override
+     with !important so the mobile inset (16pt left) takes precedence. */
+  body[data-mobile="1"][data-view="dashboard"] .card .section-eyebrow {
+    display: flex !important;
+    margin: 0 16px 6px !important;
+    padding: 0 !important;
+    border: none;
+  }
+  /* The second eyebrow ("Earlier") gets larger top margin to space the groups. */
+  body[data-mobile="1"][data-view="dashboard"] .card .section-eyebrow + .tbl + .section-eyebrow,
+  body[data-mobile="1"][data-view="dashboard"] .card > .section-eyebrow ~ .section-eyebrow {
+    margin-top: 22px !important;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .card .section-eyebrow .title {
+    font-size: var(--ios-t-footnote);
+    color: var(--ios-label-2);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+  }
+
+  /* ============================================================================
+     14. Backup reminder — a tinted iOS notification card.
+     ============================================================================ */
+  body[data-mobile="1"][data-view="dashboard"] .backup-reminder {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    margin: 0 0 18px;
+    background: rgba(255, 204, 0, 0.14);
+    border: 0.5px solid rgba(255, 149, 0, 0.30);
+    border-radius: var(--ios-r-card);
+    color: #7c5a00;
+    font-size: var(--ios-t-footnote);
+    line-height: 1.35;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .backup-reminder .br-icon {
+    font-size: 16px;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .backup-reminder .br-msg {
+    flex: 1 1 auto; min-width: 0;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .backup-reminder .btn.secondary {
+    min-height: 32px;
+    padding: 6px 12px;
+    font-size: var(--ios-t-caption-1);
+    border-radius: 8px;
+    background: rgba(255, 149, 0, 0.18);
+    color: #7c5a00;
+  }
+  body[data-mobile="1"][data-view="dashboard"] .backup-reminder .br-dismiss {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    background: transparent;
+    color: #7c5a00;
+  }
+
+  /* ============================================================================
+     15. Patients page.
+         Topbar Title 1 + insetted grouped list of patients with chevron
+         (rules above already wire the chevron via [data-view="patients"]).
+     ============================================================================ */
+  body[data-mobile="1"][data-view="patients"] .topbar h1 {
+    font-size: var(--ios-t-large-title);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  body[data-mobile="1"][data-view="patients"] .topbar .subtitle {
+    font-size: var(--ios-t-footnote);
+    margin-top: 4px;
+  }
+  body[data-mobile="1"][data-view="patients"] .empty {
+    text-align: center;
+    padding: 36px 20px;
+    background: var(--ios-bg-elevated);
+    border-radius: var(--ios-r-card);
+    border: 0.5px solid var(--ios-separator);
+    color: var(--ios-label-2);
+  }
+  body[data-mobile="1"][data-view="patients"] .tbl tbody td.bold {
+    font-size: var(--ios-t-callout);
+  }
+  /* Patient row subtitle: prefer phone over sex.
+     The default .tbl rule shows the first non-bold/non-right cell as subtitle,
+     which for patients would be Sex ("M"/"F") — almost useless on a phone.
+     Phone is far more identifying when scanning a list, so we hide Sex and
+     promote Phone (the 4th cell) into the subtitle slot. */
+  body[data-mobile="1"][data-view="patients"] .tbl tbody td:nth-child(2) {
+    display: none;     /* sex */
+  }
+  body[data-mobile="1"][data-view="patients"] .tbl tbody td:nth-child(4) {
+    display: block !important;   /* phone — wins over the ~ hide rule */
+    grid-column: 1 / 2;
+    grid-row: 2 / 3;
+    font-size: var(--ios-t-footnote);
+    color: var(--ios-label-2);
+  }
+
+  /* ============================================================================
+     16. Prescriptions / Templates / Medicines pages — share .tbl rules.
+     ============================================================================ */
+  body[data-mobile="1"][data-view="prescriptions"] .topbar h1,
+  body[data-mobile="1"][data-view="templates"] .topbar h1,
+  body[data-mobile="1"][data-view="medicines"] .topbar h1,
+  body[data-mobile="1"][data-view="snippets"] .topbar h1,
+  body[data-mobile="1"][data-view="settings"] .topbar h1 {
+    font-size: var(--ios-t-title-1);
+    font-weight: 700;
+    letter-spacing: -0.022em;
+  }
+  body[data-mobile="1"][data-view="prescriptions"] .filters,
+  body[data-mobile="1"][data-view="templates"] .filters,
+  body[data-mobile="1"][data-view="medicines"] .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  /* Prescriptions month calendar — Naadi v3 selected day becomes a brand-
+     gradient disc with the accent glow + a 220ms bouncy scale-in. The cell
+     itself stays grid-aligned; we paint the disc as a ::after layer so the
+     number text doesn't shift. */
+  body[data-mobile="1"] .cal-day {
+    position: relative;
+  }
+  body[data-mobile="1"] .cal-day.selected {
+    background: var(--accent-grad);
+    box-shadow: var(--accent-glow-soft);
+    animation: calDaySelect 240ms var(--ios-spring-bouncy);
+  }
+  body[data-mobile="1"] .cal-day.selected .num,
+  body[data-mobile="1"] .cal-day.selected .count { color: #fff; }
+  body[data-mobile="1"] .cal-day:hover {
+    background: var(--ios-fill-3);
+  }
+  /* Today marker — keep it as a small accent dot inside the day cell so
+     the gradient is reserved for the *selected* day. */
+  body[data-mobile="1"] .cal-day.today .num {
+    background: var(--ios-blue);
+  }
+  /* Visit-count dot — small glass bead with inner highlight (designer §4). */
+  body[data-mobile="1"] .cal-day.has-rx .count {
+    color: var(--ios-blue);
+    font-weight: 600;
+  }
+  body[data-mobile="1"] .cal-day.selected.has-rx .count { color: #fff; }
+  @keyframes calDaySelect {
+    0%   { transform: scale(0.85); }
+    60%  { transform: scale(1.06); }
+    100% { transform: scale(1.0); }
+  }
+
+  /* ============================================================================
+     17. New Visit — modal-sheet authoring view.
+         The tabbar hides (modal-sheet pattern); the save dock owns the bottom.
+         Cards collapse padding so the form reads like one continuous canvas.
+     ============================================================================ */
+  /* Hide tabbar entirely — the only valid exits are Cancel or Save variants.
+     Applies to both classic New Visit and the rebuilt New Visit 2 (NV2 uses
+     its own floating save dock at the bottom, so the tabbar would only cover
+     the form fields and the save buttons). */
+  body[data-mobile="1"][data-view="new_visit"] .mob-tabbar,
+  body[data-mobile="1"][data-view="new_visit_2"] .mob-tabbar { display: none; }
+
+  /* Hide noisy topbar affordances:
+        a) Reset Draft — covered by Cancel + auto-restored localStorage draft.
+        b) Lang toggle — global setting; switching mid-rx is rare. Lives in More. */
+  body[data-mobile="1"][data-view="new_visit"] .nv-reset-draft,
+  body[data-mobile="1"][data-view="new_visit"] .topbar-actions .lang-toggle {
+    display: none;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .topbar {
+    margin: 0 0 14px;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .topbar h1 {
+    font-size: var(--ios-t-title-2);
+    font-weight: 700;
+    letter-spacing: -0.018em;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .topbar-actions {
+    gap: 6px;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .topbar-actions > * {
+    min-height: 36px;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .topbar input[type="date"] {
+    flex: 1;
+    height: 38px;
+    min-height: 38px;
+    font-size: var(--ios-t-footnote);
+    border-radius: var(--ios-r-row);
+    background: var(--ios-fill-3);
+    border: 0.5px solid transparent;
+    padding: 6px 12px;
+    color: var(--ios-label);
+  }
+
+  /* Cards inside new_visit collapse padding so single-scroll feels continuous.
+     IMPORTANT specificity note: style.css ships
+        .main:has(.nv-layout) .card { background: rgba(255,255,255,0.96);
+          border-radius: 22px; box-shadow: 0 10px 28px rgba(15,23,42,0.055); }
+     at specificity 0,3,2 — that wins over a generic body[data-mobile="1"] .card
+     rule (0,2,1). We match its specificity here so the iOS surface (white in
+     light mode, #1c1c1e in dark mode via the token) and flat hairline border
+     actually win, instead of the desktop's heavy 22pt radius + drop shadow. */
+  body[data-mobile="1"] .main:has(.nv-layout) .card,
+  body[data-mobile="1"] .nv-main > .card {
+    background: var(--ios-bg-elevated);
+    border: 0.5px solid var(--ios-separator);
+    border-radius: var(--ios-r-card);
+    box-shadow: none;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .card {
+    padding: 14px;
+    border-radius: var(--ios-r-card);
+    margin-bottom: 12px;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .card-head h2,
+  body[data-mobile="1"][data-view="new_visit"] h2,
+  body[data-mobile="1"][data-view="new_visit"] h3 {
+    font-size: var(--ios-t-headline);
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--ios-label);
+  }
+
+  /* Sticky patient context bar — Naadi v3 true-vibrancy glass capsule. The
+     bar reduces opacity so blurred page content shows through, with a
+     thicker material; an inner 1px highlight on top suggests glass thickness. */
+  body[data-mobile="1"][data-view="new_visit"] .rx-context-bar {
+    position: sticky;
+    top: 8px;
+    z-index: 50;
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    background: rgba(28, 28, 30, 0.62);
+    color: #fff;
+    border-radius: var(--ios-r-pill);
+    border: none;
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.28),
+      0 1px 0 rgba(255, 255, 255, 0.10) inset;
+    backdrop-filter: var(--mat-thick);
+    -webkit-backdrop-filter: var(--mat-thick);
+    font-size: var(--ios-t-footnote);
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-context-bar .rcb-name {
+    color: #fff; font-weight: 600;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-context-bar .rcb-vital { color: #fff; }
+  body[data-mobile="1"][data-view="new_visit"] .rx-context-bar .rcb-allergy {
+    background: var(--ios-red);
+    color: #fff;
+    border-radius: var(--ios-r-pill);
+    padding: 3px 9px;
+    font-weight: 600;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-context-bar .rcb-sep {
+    color: rgba(255, 255, 255, 0.5);
+  }
+
+  /* Allergy banner — destructive-tinted notification card. */
+  body[data-mobile="1"][data-view="new_visit"] .allergy-banner {
+    border-radius: var(--ios-r-card);
+    padding: 12px 14px;
+    font-size: var(--ios-t-footnote);
+    font-weight: 500;
+    background: var(--ios-red-soft);
+    border: 0.5px solid rgba(255, 59, 48, 0.30);
+    color: #b71c1c;
+  }
+
+  /* Vitals — Apple-Health-style horizontal-scroll chips with snap. */
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 {
+    display: flex !important;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 10px;
+    padding-bottom: 6px;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6::-webkit-scrollbar {
+    display: none;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 .field {
+    flex: 0 0 132px;
+    scroll-snap-align: start;
+    background: var(--ios-fill-4);
+    border-radius: var(--ios-r-btn);
+    padding: 10px 12px;
+  }
+  /* Vitals as numerical heroes — Apple-Health / Whoop pattern. The number is
+     the main character (28pt, weight 600, tabular-nums); label demoted to
+     11pt eyebrow, unit demoted to muted footnote. Tabular-nums ONLY here —
+     not on .field textarea (clinical notes, which carries Bengali). */
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 .field input {
+    background: transparent;
+    border: none;
+    padding: 0;
+    height: 36px;
+    min-height: 36px;
+    font-size: var(--ios-t-numeric-xl);     /* 28pt */
+    font-weight: 600;
+    letter-spacing: -0.018em;
+    color: var(--ios-label);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1, "ss01" 1;
+  }
+  /* Focused vital chip — gradient ring fades in (3px ring + accent border). */
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 .field:focus-within {
+    background: var(--ios-bg-elevated);
+    box-shadow:
+      0 0 0 1px rgba(79, 125, 255, 0.55),
+      0 0 0 4px rgba(79, 125, 255, 0.16),
+      0 6px 18px rgba(79, 125, 255, 0.18);
+    transition: box-shadow 240ms var(--ios-spring-soft),
+                background 200ms ease;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 .field .input-with-unit {
+    background: transparent;
+    border: none;
+    padding: 0;
+    min-height: 32px;
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 .field .input-with-unit input {
+    flex: 1; height: 32px; min-height: 32px;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 .field .input-with-unit select {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: var(--ios-t-caption-1);
+    color: var(--ios-label-2);
+    min-height: 24px;
+    width: auto;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 .field-label {
+    font-size: var(--ios-t-caption-2);
+    color: var(--ios-label-2);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 2px;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 .vital-delta {
+    font-size: var(--ios-t-caption-2);
+    margin-top: 4px;
+  }
+
+  /* Medicine rows — elevated cards with iOS field treatment. Naadi v3
+     adds a 3px gradient left-edge accent on focus-within; replaces the old
+     flat blue ring with a single one-shot accent that points at the
+     medicine the doctor is editing. */
+  body[data-mobile="1"][data-view="new_visit"] .rx-row {
+    background: var(--ios-bg-elevated);
+    border: 0.5px solid var(--ios-separator);
+    border-radius: var(--ios-r-card);
+    padding: 12px;
+    margin-bottom: 10px;
+    box-shadow: none;
+    position: relative;
+    overflow: hidden;
+    transition: box-shadow 240ms var(--ios-spring-soft);
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-row::before {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0; left: 0;
+    width: 3px;
+    background: var(--accent-grad);
+    opacity: 0;
+    transition: opacity 240ms var(--ios-spring-soft);
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-row:focus-within {
+    box-shadow:
+      0 4px 12px rgba(79, 125, 255, 0.10),
+      0 0 0 0.5px rgba(79, 125, 255, 0.28);
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-row:focus-within::before {
+    opacity: 1;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-row .autocomplete::before,
+  body[data-mobile="1"][data-view="new_visit"] .rx-row .rx-dose-wrap::before {
+    color: var(--ios-label-2);
+    font-size: var(--ios-t-caption-2);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 600;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-row .autocomplete input,
+  body[data-mobile="1"][data-view="new_visit"] .rx-row .rx-dose-wrap input {
+    background: var(--ios-fill-4);
+    border: 0.5px solid transparent;
+    border-radius: var(--ios-r-btn);
+    height: 46px;
+    font-size: var(--ios-t-callout);
+    color: var(--ios-label);
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-row .autocomplete input:focus,
+  body[data-mobile="1"][data-view="new_visit"] .rx-row .rx-dose-wrap input:focus {
+    background: var(--ios-bg-elevated);
+    border-color: var(--ios-blue);
+    box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.18);
+  }
+  body[data-mobile="1"][data-view="new_visit"] .rx-row .remove {
+    background: var(--ios-red-soft);
+    color: var(--ios-red);
+    width: 36px; height: 36px;
+    border: none;
+  }
+
+  /* Patient picker input. */
+  body[data-mobile="1"][data-view="new_visit"] .autocomplete > input {
+    height: 48px;
+    border-radius: var(--ios-r-btn);
+    background: var(--ios-fill-4);
+    border: 0.5px solid transparent;
+    font-size: var(--ios-t-callout);
+    padding: 12px 14px;
+    color: var(--ios-label);
+  }
+
+  /* Autocomplete dropdown — pinned bottom-sheet card above the save dock. */
+  body[data-mobile="1"][data-view="new_visit"] .ac-list {
+    position: fixed !important;
+    left: 12px !important;
+    right: 12px !important;
+    top: auto !important;
+    bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    max-height: 50vh;
+    overflow-y: auto;
+    background: var(--ios-bg-elevated);
+    border-radius: var(--ios-r-sheet);
+    border: 0.5px solid var(--ios-separator);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18);
+    z-index: 180;
+    padding: 6px;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .ac-item {
+    padding: 12px 14px;
+    border-radius: var(--ios-r-row);
+    min-height: 52px;
+    transition: background 80ms ease;
+    color: var(--ios-label);
+  }
+  body[data-mobile="1"][data-view="new_visit"] .ac-item:active {
+    background: var(--ios-blue-soft);
+  }
+
+  /* Previous-visit rows in the history card. */
+  body[data-mobile="1"][data-view="new_visit"] .vh-summary {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    grid-template-areas: "date" "dx" "meds" "actions";
+  }
+
+  /* Save dock — single-row native dock at bottom: 0 (modal-sheet pattern).
+     All buttons in one row; Cancel as text link, Save & Print as 1.4× weight
+     filled blue. Status info hides when prescription is "Ready" — the green
+     button colour communicates readiness on its own.
+
+     The new_visit hides the tab bar so the dock owns the bottom safely. */
+  body[data-mobile="1"][data-view="new_visit"] .save-bar {
+    position: fixed;
+    left: 0; right: 0;
+    bottom: 0;
+    z-index: 95;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: var(--ios-bar-bg);
+    border-top: 0.5px solid var(--ios-separator);
+    box-shadow:
+      0 -1px 0 var(--ios-separator),
+      0 -16px 36px rgba(15, 23, 42, 0.06);
+    backdrop-filter: var(--ios-blur);
+    -webkit-backdrop-filter: var(--ios-blur);
+    border-radius: 0;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .info {
+    flex: 1 1 100%;
+    margin: 0 0 1px;
+    font-size: var(--ios-t-caption-2);
+    color: var(--ios-label-2);
+    text-align: center;
+    line-height: 1.2;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar:has(.save-status-dot.ready) .info {
+    display: none;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .btn {
+    flex: 1 1 0;
+    min-width: 0;
+    width: auto;
+    min-height: 42px;
+    padding: 0 8px;
+    font-size: var(--ios-t-footnote);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    border-radius: var(--ios-r-row);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .btn svg { display: none; }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .btn.ghost {
+    flex: 0 0 auto;
+    background: transparent;
+    border: none;
+    color: var(--ios-blue);
+    font-weight: 500;
+    padding: 0 10px;
+    box-shadow: none;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .btn.ghost:active {
+    background: var(--ios-fill-4);
+  }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .btn.secondary {
+    background: var(--ios-blue-soft);
+    color: var(--ios-blue);
+    border: none;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .btn.primary {
+    flex: 1.4 1 0;
+    /* Naadi v3 — the *terminal* action gets the brand gradient + glow.
+       Pairs with the "+" disc on the tabbar (compose) as the only two
+       gradient surfaces in the entire app. */
+    background: var(--accent-grad);
+    color: #fff;
+    font-weight: 700;
+    box-shadow: var(--accent-glow-soft);
+    transition: transform 160ms var(--ios-spring-bouncy),
+                box-shadow 160ms ease;
+  }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .btn.primary:active {
+    background: var(--accent-grad-press);
+    transform: scale(0.97);
+  }
+  /* Save dock chrome — push from translucent white to true vibrancy. */
+  body[data-mobile="1"][data-view="new_visit"] .save-bar {
+    backdrop-filter: var(--mat-thick);
+    -webkit-backdrop-filter: var(--mat-thick);
+    border-top-color: color-mix(in srgb, var(--ios-separator) 60%, transparent);
+  }
+  /* Useless on touch; keyboard shortcut hint hides. */
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .save-hint { display: none; }
+  body[data-mobile="1"][data-view="new_visit"] .save-bar .save-status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Dock on, tabbar off → main only needs to clear the dock. */
+  body[data-mobile="1"] .main:has(.nv-layout) {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+  }
+  body[data-mobile="1"][data-view="new_visit"] .nv-main {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+    overscroll-behavior: contain;
+  }
+
+  /* Legacy floating templates FAB & desktop right-side templates sidebar
+     are redundant on mobile. */
+  body[data-mobile="1"][data-view="new_visit"] .nv-tpl-fab,
+  body[data-mobile="1"][data-view="new_visit"] .nv-sidebar {
+    display: none !important;
+  }
+
+  /* ============================================================================
+     18. Quick switcher — full-screen modal with comfortable input row.
+     ============================================================================ */
+  body[data-mobile="1"] .qsw-backdrop {
+    padding-top: 0;
+  }
+  body[data-mobile="1"] .qsw {
+    max-width: 100vw;
+    width: 100vw;
+    margin: 0;
+    border-radius: 0;
+    height: 100vh;
+    max-height: 100vh;
+    border: none;
+    background: var(--ios-bg-elevated);
+  }
+  body[data-mobile="1"] .qsw-input {
+    border-radius: 0;
+    height: 56px;
+    font-size: var(--ios-t-headline);
+    padding-left: 20px;
+    padding-right: 20px;
+    letter-spacing: -0.01em;
+    color: var(--ios-label);
+  }
+
+  /* ============================================================================
+     19. Empty states — friendly, centered, on a card.
+     ============================================================================ */
+  body[data-mobile="1"] .empty {
+    background: var(--ios-bg-elevated);
+    border: 0.5px solid var(--ios-separator);
+    border-radius: var(--ios-r-card);
+    padding: 28px 20px;
+    text-align: center;
+    color: var(--ios-label-2);
+  }
+  body[data-mobile="1"] .empty .empty-title {
+    font-size: var(--ios-t-headline);
+    font-weight: 600;
+    color: var(--ios-label);
+    margin-bottom: 4px;
+  }
+
+  /* ============================================================================
+     20. Press feedback — UIKit-style spring, never overruns layout.
+     ============================================================================ */
+  body[data-mobile="1"] .mob-tab        { transition: transform 100ms var(--ios-spring), color 120ms ease; }
+  body[data-mobile="1"] .mob-brand-search { transition: transform 80ms var(--ios-spring), background 120ms ease; }
+  body[data-mobile="1"] .ac-item        { transition: background 80ms ease; }
+
+  /* ============================================================================
+     21. Misc — backup reminder dot, status bars, Settings page chrome.
+     ============================================================================ */
+  /* Settings: tighten card padding. */
+  body[data-mobile="1"][data-view="settings"] .card {
+    padding: 14px;
+  }
+}
+
+/* ============================================================================
+   22. Smaller phones (iPhone SE class, ≤375pt) — modest trims.
+   ============================================================================ */
+@media (max-width: 375px) {
+  body[data-mobile="1"] .main { padding-left: 12px; padding-right: 12px; }
+  body[data-mobile="1"] .mob-tabbar .mob-tab { font-size: 9.5px; }
+  body[data-mobile="1"][data-view="new_visit"] .form-row.cols-6 .field { flex-basis: 124px; }
+  body[data-mobile="1"][data-view="dashboard"] .topbar h1 { font-size: 30px; }
+}
+
+/* ============================================================================
+   23. Dark mode — UIColor dark variants.
+        iOS 13+ semantic tokens shift; Apple uses true black (#000) for the
+        OLED-friendly system-grouped-background. Brand bar / tab bar swap to
+        their dark translucent materials. We only redefine the CSS variables
+        — every rule above continues to work because they all reference vars.
+   ============================================================================ */
+@media (prefers-color-scheme: dark) and (max-width: 768px) {
+  body[data-mobile="1"] {
+    /* Naadi dark — warm charcoal mirror of the cream paper, never blue-black. */
+    --ios-bg:              #15140f;                  /* paper-dark */
+    --ios-bg-elevated:     #1d1b16;                  /* vellum-dark */
+    --ios-bg-tertiary:     #14110d;                  /* paper-deep-dark */
+
+    --ios-fill:            rgba(240, 230, 210, 0.20);
+    --ios-fill-2:          rgba(240, 230, 210, 0.14);
+    --ios-fill-3:          rgba(240, 230, 210, 0.10);
+    --ios-fill-4:          rgba(240, 230, 210, 0.06);
+
+    --ios-label:           #f0ede5;                  /* warm off-white */
+    --ios-label-2:         #b6ad9a;
+    --ios-label-3:         #847b69;
+    --ios-label-4:         #5a5347;
+
+    --ios-separator:       rgba(240, 230, 210, 0.10);
+    --ios-separator-op:    #3a332a;
+
+    /* Pale teal mirror of the apothecary accent on dark surfaces. */
+    --ios-blue:            #6fb3ad;
+    --ios-blue-soft:       rgba(111, 179, 173, 0.20);
+    --ios-blue-press:      rgba(111, 179, 173, 0.32);
+    --ios-red:             #c46a5e;
+    --ios-red-soft:        rgba(196, 106, 94, 0.18);
+    --ios-orange:          #c89a52;
+    --ios-yellow:          #d4b070;
+    --ios-green:           #8ba872;
+    --ios-purple:          #9c7eaf;
+
+    --ios-bar-bg:          rgba(29, 27, 22, 0.82);
+    --ios-bar-border:      rgba(240, 230, 210, 0.08);
+
+    /* Naadi v3 — single-color teal accent on dark, no gradients. */
+    --accent-grad:         #6fb3ad;
+    --accent-grad-press:   #5a9c97;
+    --accent-grad-soft:    rgba(111, 179, 173, 0.22);
+    --accent-glow:         0 8px 24px rgba(111, 179, 173, 0.28),
+                           0 1px 3px rgba(111, 179, 173, 0.20);
+    --accent-glow-soft:    0 6px 18px rgba(111, 179, 173, 0.18);
+
+    /* Legacy desktop tokens — flip to dark Naadi variants so every rule
+       in style.css that uses var(--panel), var(--ink) etc. theme-flips
+       automatically. Scoped to body[data-mobile="1"] so desktop is never
+       affected. */
+    --bg:                  #15140f;
+    --bg-2:                #14110d;
+    --panel:               #1d1b16;
+    --panel-soft:          #14110d;
+    --hairline:            rgba(240, 230, 210, 0.10);
+    --hairline-2:          rgba(240, 230, 210, 0.18);
+    --ink:                 #f0ede5;
+    --ink-2:               #b6ad9a;
+    --ink-3:               #847b69;
+    --ink-4:               #5a5347;
+    --accent:              #6fb3ad;
+    --accent-hov:          #5a9c97;
+    --accent-soft:         rgba(111, 179, 173, 0.18);
+    --accent-ink:          #6fb3ad;
+    --green-soft:          rgba(139, 168, 114, 0.18);
+    --red-soft:            rgba(196, 106, 94, 0.18);
+    --amber-soft:          rgba(200, 154, 82, 0.18);
+
+    --shadow-sm:           0 1px 2px rgba(0, 0, 0, 0.40);
+    --shadow:              0 8px 28px rgba(0, 0, 0, 0.50);
+    --shadow-lg:           0 24px 64px rgba(0, 0, 0, 0.60);
+  }
+
+  /* App background flips. */
+  body[data-mobile="1"] {
+    background: var(--ios-bg);
+    color: var(--ios-label);
+  }
+  body[data-mobile="1"] .app { background: var(--ios-bg); }
+
+  /* Backup reminder readability fix in dark mode. */
+  body[data-mobile="1"][data-view="dashboard"] .backup-reminder {
+    color: #ffd60a;
+    background: rgba(255, 204, 0, 0.10);
+    border-color: rgba(255, 149, 0, 0.30);
+  }
+  body[data-mobile="1"][data-view="dashboard"] .backup-reminder .btn.secondary,
+  body[data-mobile="1"][data-view="dashboard"] .backup-reminder .br-dismiss {
+    color: #ffd60a;
+  }
+  /* Allergy banner readability in dark mode. */
+  body[data-mobile="1"][data-view="new_visit"] .allergy-banner {
+    color: #ff8a80;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   NV2 commit dock on phones — the desktop dock is `position: fixed; right: 22px`
+   with 5 controls (status dot, label, Save, Save & print, Print & next, ⋯).
+   At 380px those simply do not fit and "Save" gets clipped off the left edge.
+   The fix: span full width above the mobile tabbar, drop the prose status
+   label (the colored dot still telegraphs ready/missing), and let the buttons
+   share the remaining width. Buttons stay tappable (44px min via .btn-sm
+   line-height) and labels remain readable.
+   ---------------------------------------------------------------------------- */
+@media (max-width: 480px) {
+  body[data-mobile="1"][data-view="new_visit_2"] .nv2-dock {
+    left: 8px; right: 8px;
+    /* Sit above the bottom tabbar (~64px) plus the iOS home indicator. */
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    padding: 8px 10px;
+    gap: 6px;
+    justify-content: space-between;
+  }
+  body[data-mobile="1"][data-view="new_visit_2"] .nv2-dock .status-lbl,
+  body[data-mobile="1"][data-view="new_visit_2"] .nv2-dock .vrule {
+    display: none;
+  }
+  body[data-mobile="1"][data-view="new_visit_2"] .nv2-dock .btn {
+    padding: 8px 10px;
+    font-size: 13px;
+    flex: 0 1 auto;
+    white-space: nowrap;
+  }
+}
