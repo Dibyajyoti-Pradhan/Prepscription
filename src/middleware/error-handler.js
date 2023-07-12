@@ -34,6 +34,11 @@ export function errorHandler(err, req, res, next) {
     req.log?.warn({ err: err.message }, 'constraint violation');
     return res.status(409).json({ error: 'already exists' });
   }
+  // MongoDB duplicate key violations (unique index).
+  if (err?.code === 11000) {
+    req.log?.warn({ err: err.message }, 'duplicate key violation');
+    return res.status(409).json({ error: 'already exists' });
+  }
 
   if (err instanceof AppError) {
     if (err.status >= 500) {

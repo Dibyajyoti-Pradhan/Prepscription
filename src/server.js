@@ -1,17 +1,16 @@
 /**
- * Process entry point. Prepares the database (migrate + seed), builds the app,
- * starts listening, and installs graceful-shutdown handlers. Top-level await
- * lets initialization read linearly without a wrapper function.
+ * Process entry point. Connects to MongoDB, seeds first-boot data, builds the
+ * app, starts listening, and installs graceful-shutdown handlers. Top-level
+ * await lets initialization read linearly.
  */
 import { config } from './config/index.js';
 import { logger } from './config/logger.js';
-import { migrate } from './db/migrate.js';
+import { connectDb, closeDb } from './db/index.js';
 import { seedInitial } from './db/seed.js';
-import { closeDb } from './db/index.js';
 import { createApp } from './app.js';
 
-migrate();
-seedInitial();
+await connectDb();
+await seedInitial();
 
 const app = createApp();
 const server = app.listen(config.port, config.host, () => {
@@ -34,13 +33,12 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
-const shutdown = (signal) => {
+const shutdown = async (signal) => {
   logger.info({ signal }, 'shutting down');
-  server.close(() => {
-    closeDb();
+  server.close(async () => {
+    await closeDb();
     process.exit(0);
   });
-  // Force-exit if connections linger.
   setTimeout(() => process.exit(1), 10_000).unref();
 };
 

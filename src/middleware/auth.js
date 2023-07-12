@@ -15,21 +15,27 @@ import { config } from '../config/index.js';
 import { findUserById } from '../modules/auth/users.repository.js';
 import { ForbiddenError } from '../lib/errors.js';
 
-export function loadUser(req, _res, next) {
-  const uid = req.session?.userId;
-  req.user = uid ? findUserById(uid) : null;
-  // Impersonation wins; otherwise the user's home tenant; otherwise tenant 1.
-  req.homeTenantId = req.user?.tenant_id ?? 1;
-  req.tenantId = req.session?.impersonateTenantId ?? req.homeTenantId;
-  next();
+export async function loadUser(req, _res, next) {
+  try {
+    const uid = req.session?.userId;
+    req.user = uid ? await findUserById(uid) : null;
+    // Impersonation wins; otherwise the user's home tenant; otherwise tenant 1.
+    req.homeTenantId = req.user?.tenant_id ?? 1;
+    req.tenantId = req.session?.impersonateTenantId ?? req.homeTenantId;
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
 export function requireAuth(req, res, next) {
   if (!config.authEnabled || req.user) return next();
+  // API calls get a 401; non-API requests fall through to the SPA, which shows
+  // its own login screen after reading /api/auth/me.
   if (req.path.startsWith('/api/')) {
     return res.status(401).json({ error: 'unauthenticated' });
   }
-  return res.redirect(`/login?next=${encodeURIComponent(req.originalUrl)}`);
+  return next();
 }
 
 export function requireSuperAdmin(req, _res, next) {

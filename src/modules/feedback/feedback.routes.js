@@ -9,7 +9,10 @@ import { asyncHandler } from '../../lib/async-handler.js';
 import { validateBody } from '../../lib/validate.js';
 import { BadRequestError, NotFoundError } from '../../lib/errors.js';
 import { requireSuperAdmin } from '../../middleware/auth.js';
-import { getDb } from '../../db/index.js';
+import { Feedback } from '../../models/platform.js';
+import { Tenant } from '../../models/identity.js';
+import { nextId } from '../../db/counters.js';
+import { CLEAN } from '../../db/repo-helpers.js';
 import { audit } from '../audit/audit.service.js';
 import { nowIso } from '../../lib/time.js';
 
@@ -29,9 +32,10 @@ export const feedbackRouter = Router();
 feedbackRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    const rows = getDb()
-      .prepare('SELECT * FROM feedback WHERE tenant_id = ? ORDER BY datetime(created_at) DESC')
-      .all(req.tenantId);
+    const rows = await Feedback.find({ tenant_id: req.tenantId })
+      .select(CLEAN)
+      .sort({ created_at: -1 })
+      .lean();
     res.json({ feedback: rows });
   }),
 );
@@ -42,18 +46,22 @@ feedbackRouter.post(
   asyncHandler(async (req, res) => {
     const { kind, title, body } = req.valid.body;
     const ts = nowIso();
-    const id = getDb()
-      .prepare(
-        `INSERT INTO feedback
-         (tenant_id, user_id, user_username, user_display_name, kind, title, body, status, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?, 'open', ?, ?)`,
-      )
-      .run(
-        req.tenantId, req.user?.id ?? null, req.user?.username ?? null,
-        req.user?.display_name ?? null, kind, title, body, ts, ts,
-      ).lastInsertRowid;
-    audit(req, 'info', 'system', `Feedback submitted: ${title}`);
-    res.json(getDb().prepare('SELECT * FROM feedback WHERE id = ?').get(id));
+    const id = await nextId('feedback');
+    await Feedback.create({
+      id,
+      tenant_id: req.tenantId,
+      user_id: req.user?.id ?? null,
+      user_username: req.user?.username ?? null,
+      user_display_name: req.user?.display_name ?? null,
+      kind,
+      title,
+      body,
+      status: 'open',
+      created_at: ts,
+      updated_at: ts,
+    });
+    await audit(req, 'info', 'system', `Feedback submitted: ${title}`);
+    res.json(await Feedback.findOne({ id }).select(CLEAN).lean());
   }),
 );
 
@@ -65,66 +73,74 @@ adminFeedbackRouter.use(requireSuperAdmin);
 adminFeedbackRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    const filters = [];
-    const args = [];
-    if (STATUSES.includes(req.query.status)) {
-      filters.push('f.status = ?');
-      args.push(req.query.status);
-    }
-    if (KINDS.includes(req.query.kind)) {
-      filters.push('f.kind = ?');
-      args.push(req.query.kind);
-    }
-    const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
-    const rows = getDb()
-      .prepare(
-        `SELECT f.*, t.slug AS tenant_slug, t.display_name AS tenant_display_name,
-                t.specialty AS tenant_specialty
-         FROM feedback f LEFT JOIN tenants t ON t.id = f.tenant_id
-         ${where} ORDER BY datetime(f.created_at) DESC`,
-      )
-      .all(...args);
+    const filter = {};
+    if (STATUSES.includes(req.query.status)) filter.status = req.query.status;
+    if (KINDS.includes(req.query.kind)) filter.kind = req.query.kind;
 
+    const rows = await Feedback.find(filter).select(CLEAN).sort({ created_at: -1 }).lean();
+
+    // Build tenant lookup map
+    const tenantIds = [...new Set(rows.map((r) => r.tenant_id).filter((id) => id != null))];
+    let tenantMap = {};
+    if (tenantIds.length) {
+      const tenants = await Tenant.find({ id: { $in: tenantIds } })
+        .select('id slug display_name specialty -_id')
+        .lean();
+      for (const t of tenants) tenantMap[t.id] = t;
+    }
+
+    const enriched = rows.map((r) => {
+      const t = tenantMap[r.tenant_id] ?? {};
+      return {
+        ...r,
+        tenant_slug: t.slug ?? null,
+        tenant_display_name: t.display_name ?? null,
+        tenant_specialty: t.specialty ?? null,
+      };
+    });
+
+    // Counts over ALL feedback
     const counts = Object.fromEntries(STATUSES.map((s) => [s, 0]));
     const kindCounts = Object.fromEntries(KINDS.map((k) => [k, 0]));
-    for (const row of getDb().prepare('SELECT status, kind FROM feedback').all()) {
+    const allFeedback = await Feedback.find({}).select('status kind -_id').lean();
+    for (const row of allFeedback) {
       if (row.status in counts) counts[row.status] += 1;
       if (row.kind in kindCounts) kindCounts[row.kind] += 1;
     }
-    res.json({ feedback: rows, counts, kind_counts: kindCounts });
+
+    res.json({ feedback: enriched, counts, kind_counts: kindCounts });
   }),
 );
 
 adminFeedbackRouter.patch(
   '/:id(\\d+)',
   asyncHandler(async (req, res) => {
-    const sets = [];
-    const args = [];
+    const update = {};
     if (req.body.status !== undefined) {
       if (!STATUSES.includes(req.body.status)) throw new BadRequestError('invalid status');
-      sets.push('status = ?');
-      args.push(req.body.status);
+      update.status = req.body.status;
     }
     if (req.body.admin_reply !== undefined) {
       const reply = String(req.body.admin_reply ?? '');
       if (reply.length > 8000) throw new BadRequestError('reply too long');
-      sets.push('admin_reply = ?');
-      args.push(reply);
+      update.admin_reply = reply;
     }
-    if (!sets.length) throw new BadRequestError('nothing to update');
-    sets.push('updated_at = ?');
-    args.push(nowIso());
+    if (!Object.keys(update).length) throw new BadRequestError('nothing to update');
+    update.updated_at = nowIso();
+
     const id = Number(req.params.id);
-    const info = getDb().prepare(`UPDATE feedback SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
-    if (info.changes === 0) throw new NotFoundError('feedback not found');
-    audit(req, 'info', 'system', `Feedback #${id} updated`);
-    res.json(
-      getDb()
-        .prepare(
-          `SELECT f.*, t.slug AS tenant_slug, t.display_name AS tenant_display_name
-           FROM feedback f LEFT JOIN tenants t ON t.id = f.tenant_id WHERE f.id = ?`,
-        )
-        .get(id),
-    );
+    const result = await Feedback.updateOne({ id }, { $set: update });
+    if (result.matchedCount === 0) throw new NotFoundError('feedback not found');
+    await audit(req, 'info', 'system', `Feedback #${id} updated`);
+
+    const row = await Feedback.findOne({ id }).select(CLEAN).lean();
+    const tenant = row?.tenant_id
+      ? await Tenant.findOne({ id: row.tenant_id }).select('id slug display_name -_id').lean()
+      : null;
+    res.json({
+      ...row,
+      tenant_slug: tenant?.slug ?? null,
+      tenant_display_name: tenant?.display_name ?? null,
+    });
   }),
 );

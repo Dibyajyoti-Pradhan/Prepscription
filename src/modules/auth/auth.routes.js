@@ -1,114 +1,94 @@
 /**
- * HTTP layer for authentication: the server-rendered login/signup/change-password
- * pages and the /api/auth/* JSON endpoints. Login and signup are rate-limited
- * per IP. Sessions store only the user id; everything else is re-read per
- * request by the loadUser middleware.
+ * HTTP layer for authentication — JSON API consumed by the React client.
+ *
+ * Public endpoints (login, signup, logout, capacity) are mounted before the
+ * auth gate; the rest require a session. Login and signup are rate-limited per
+ * IP. Sessions store only the user id; everything else is re-read per request
+ * by the loadUser middleware.
  */
 import { Router } from 'express';
 import { asyncHandler } from '../../lib/async-handler.js';
-import { config } from '../../config/index.js';
-import { AppError } from '../../lib/errors.js';
+import { AppError, UnauthorizedError } from '../../lib/errors.js';
 import { audit } from '../audit/audit.service.js';
 import { checkRateLimit, clientIp } from './rate-limit.js';
 import { signupCapacity } from '../admin/admin.service.js';
 import * as service from './auth.service.js';
 
-export const authPagesRouter = Router();
+export const authPublicRouter = Router();
 export const authApiRouter = Router();
 
-const env = () => config.env;
-
-// ---- Pages ----
-
-authPagesRouter.get('/login', (req, res) => {
-  if (req.user) return res.redirect('/');
-  res.render('login', { error: null, env: env() });
+const publicUser = (u) => ({
+  id: u.id,
+  username: u.username,
+  display_name: u.display_name,
+  role: u.role,
+  must_change_password: !!u.must_change_password,
 });
 
-authPagesRouter.post(
+// ---- Public ----
+
+authPublicRouter.get(
+  '/capacity',
+  asyncHandler(async (_req, res) => res.json(await signupCapacity())),
+);
+
+authPublicRouter.post(
   '/login',
   asyncHandler(async (req, res) => {
     if (!checkRateLimit(clientIp(req))) {
-      return res.render('login', { error: 'Too many attempts. Wait a minute and try again.', env: env() });
+      throw new AppError('Too many attempts. Wait a minute and try again.', { status: 429, code: 'rate_limited' });
     }
     const username = String(req.body.username ?? '').trim().toLowerCase();
     const password = String(req.body.password ?? '');
     const user = username && password ? await service.authenticate(username, password) : null;
     if (!user) {
-      audit(req, 'warn', 'auth', `Failed login: ${username || '<empty>'}`);
-      return res.render('login', { error: 'Wrong username or password.', env: env() });
+      await audit(req, 'warn', 'auth', `Failed login: ${username || '<empty>'}`);
+      throw new UnauthorizedError('Wrong username or password.');
     }
     req.session.userId = user.id;
-    audit({ user, tenantId: user.tenant_id }, 'info', 'auth', `Login: ${username}`);
-    const next = typeof req.query.next === 'string' ? req.query.next : '/';
-    res.redirect(user.must_change_password ? '/change-password' : next);
+    await audit({ user, tenantId: user.tenant_id }, 'info', 'auth', `Login: ${username}`);
+    res.json({ user: publicUser(user) });
   }),
 );
 
-authPagesRouter.all('/logout', (req, res) => {
+authPublicRouter.post(
+  '/signup',
+  asyncHandler(async (req, res) => {
+    const cap = await signupCapacity();
+    if (cap.at_cap) {
+      await audit(req, 'warn', 'auth', 'Signup blocked at cap');
+      throw new AppError('Signups are at capacity. Please try again later.', { status: 403, code: 'at_cap' });
+    }
+    if (!checkRateLimit(clientIp(req))) {
+      throw new AppError('Too many attempts. Wait a minute and try again.', { status: 429, code: 'rate_limited' });
+    }
+    const user = await service.signup(req.body);
+    req.session.userId = user.id;
+    await audit({ user, tenantId: user.tenant_id }, 'info', 'auth', `Signup: ${user.username}`, {
+      details: `tenant_id=${user.tenant_id}`,
+    });
+    res.json({ user: publicUser(user) });
+  }),
+);
+
+authPublicRouter.post('/logout', (req, res) => {
   const username = req.user?.username ?? '?';
   const ctx = { user: req.user, tenantId: req.tenantId };
   req.session.destroy(() => {
     audit(ctx, 'info', 'auth', `Logout: ${username}`);
-    res.redirect('/login');
+    res.json({ ok: true });
   });
 });
 
-authPagesRouter.get('/signup', (req, res) => {
-  if (req.user) return res.redirect('/');
-  const cap = signupCapacity();
-  res.render('signup', {
-    error: null, env: env(), at_cap: cap.at_cap,
-    capacity_used: cap.used, capacity_max: cap.max,
-  });
-});
+// ---- Authenticated ----
 
-authPagesRouter.post(
-  '/signup',
-  asyncHandler(async (req, res) => {
-    const cap = signupCapacity();
-    const renderError = (error) =>
-      res.render('signup', {
-        error, env: env(), at_cap: cap.at_cap,
-        capacity_used: cap.used, capacity_max: cap.max,
-      });
-
-    if (cap.at_cap) {
-      audit(req, 'warn', 'auth', 'Signup blocked at cap');
-      return res.render('signup', {
-        error: null, env: env(), at_cap: true,
-        capacity_used: cap.used, capacity_max: cap.max,
-      });
-    }
-    if (!checkRateLimit(clientIp(req))) {
-      return renderError('Too many attempts. Wait a minute and try again.');
-    }
-    try {
-      const user = await service.signup(req.body);
-      req.session.userId = user.id;
-      audit({ user, tenantId: user.tenant_id }, 'info', 'auth', `Signup: ${user.username}`, {
-        details: `tenant_id=${user.tenant_id}`,
-      });
-      return res.redirect('/');
-    } catch (err) {
-      if (err instanceof AppError && err.status < 500) return renderError(err.message);
-      throw err;
-    }
-  }),
-);
-
-authPagesRouter.get('/change-password', (req, res) => {
-  if (!req.user) return res.redirect('/login');
-  res.render('change_password', { must_change: !!req.user.must_change_password });
-});
-
-// ---- API ----
+authApiRouter.get('/me', (req, res) => res.json(publicUser(req.user)));
 
 authApiRouter.post(
   '/change-password',
   asyncHandler(async (req, res) => {
     await service.changePassword(req.user.id, req.body.current_password, req.body.new_password);
-    audit(req, 'info', 'auth', `Password changed: ${req.user.username}`);
+    await audit(req, 'info', 'auth', `Password changed: ${req.user.username}`);
     res.json({ ok: true });
   }),
 );
@@ -123,13 +103,3 @@ authApiRouter.post(
     res.status(401).json({ ok: false, error: 'Wrong password' });
   }),
 );
-
-authApiRouter.get('/me', (req, res) => {
-  res.json({
-    id: req.user.id,
-    username: req.user.username,
-    display_name: req.user.display_name,
-    role: req.user.role,
-    must_change_password: !!req.user.must_change_password,
-  });
-});

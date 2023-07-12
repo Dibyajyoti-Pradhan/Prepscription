@@ -1,10 +1,11 @@
 /**
  * Auth domain logic: credential checks, password changes, and the signup flow
- * that provisions a brand-new clinic (tenant + admin user + seeded library) in
- * one transaction so a new doctor lands in a fully functional app.
+ * that provisions a brand-new clinic (tenant + admin user + seeded library) so
+ * a new doctor lands in a fully functional app.
  */
 import * as users from './users.repository.js';
-import { getDb, transaction } from '../../db/index.js';
+import { Tenant, ClinicSettings } from '../../models/identity.js';
+import { nextId } from '../../db/counters.js';
 import { seedLibrary } from '../../db/seed.js';
 import { hashPassword, verifyPassword } from '../../lib/passwords.js';
 import { BadRequestError, UnauthorizedError, ConflictError } from '../../lib/errors.js';
@@ -12,9 +13,9 @@ import { SPECIALTIES } from '../clinic/clinic.constants.js';
 import { nowIso, utcIso } from '../../lib/time.js';
 
 export async function authenticate(username, password) {
-  const user = users.findUserByUsername(username);
+  const user = await users.findUserByUsername(username);
   if (!user || !(await verifyPassword(password, user.password_hash))) return null;
-  users.touchLastLogin(user.id, utcIso());
+  await users.touchLastLogin(user.id, utcIso());
   return user;
 }
 
@@ -22,22 +23,22 @@ export async function changePassword(userId, currentPassword, newPassword) {
   if (String(newPassword).length < 8) {
     throw new BadRequestError('New password must be at least 8 characters');
   }
-  const user = users.findUserById(userId);
+  const user = await users.findUserById(userId);
   if (!user || !(await verifyPassword(currentPassword, user.password_hash))) {
     throw new UnauthorizedError('Current password is incorrect');
   }
-  users.updatePassword(userId, await hashPassword(newPassword));
+  await users.updatePassword(userId, await hashPassword(newPassword));
 }
 
 export async function verifyUserPassword(userId, password) {
-  const user = users.findUserById(userId);
+  const user = await users.findUserById(userId);
   return !!user && verifyPassword(password, user.password_hash);
 }
 
 const USERNAME_RE = /^[a-z0-9_]+$/;
 
 /**
- * Validate signup input and provision the clinic. Returns the new user row.
+ * Validate signup input and provision the clinic. Returns the new user.
  * @throws BadRequestError | ConflictError on invalid input / taken username
  */
 export async function signup(form) {
@@ -55,36 +56,30 @@ export async function signup(form) {
   if (!SPECIALTIES.includes(specialty)) throw new BadRequestError('Please pick your specialty.');
   if (password.length < 8) throw new BadRequestError('Password must be at least 8 characters.');
   if (password !== confirm) throw new BadRequestError("Passwords don't match.");
-  if (users.usernameExists(username)) {
+  if (await users.usernameExists(username)) {
     throw new ConflictError(`Username '${username}' is already taken. Try another.`);
   }
 
   const passwordHash = await hashPassword(password);
   const ts = nowIso();
 
-  const newUserId = transaction((db) => {
-    const tenantId = db
-      .prepare(
-        `INSERT INTO tenants (slug, display_name, specialty, created_at, setup_complete)
-         VALUES (?, ?, ?, ?, 0)`,
-      )
-      .run(username, displayName, specialty, ts).lastInsertRowid;
-
-    const uid = users.insertUser({
-      username, password_hash: passwordHash, display_name: displayName, email,
-      role: 'admin', tenant_id: tenantId, must_change_password: 0, created_at: ts,
-    }).lastInsertRowid;
-
-    db.prepare(
-      `INSERT INTO clinic_settings (tenant_id, doctor_name, rx_prefix, next_rx_number, setup_complete)
-       VALUES (?, '', 'RX', 1, 0)`,
-    ).run(tenantId);
-
-    seedLibrary(tenantId);
-    return uid;
+  const tenantId = await nextId('tenants');
+  await Tenant.create({
+    id: tenantId, slug: username, display_name: displayName, specialty,
+    created_at: ts, setup_complete: 0,
   });
+  const userId = await users.insertUser({
+    username, password_hash: passwordHash, display_name: displayName, email,
+    role: 'admin', tenant_id: tenantId, must_change_password: 0, created_at: ts,
+  });
+  const settingsId = await nextId('clinic_settings');
+  await ClinicSettings.create({
+    id: settingsId, tenant_id: tenantId, doctor_name: '', rx_prefix: 'RX',
+    next_rx_number: 1, setup_complete: 0,
+  });
+  await seedLibrary(tenantId);
 
-  return users.findUserById(newUserId);
+  return users.findUserById(userId);
 }
 
 export const getUser = (id) => users.findUserById(id);

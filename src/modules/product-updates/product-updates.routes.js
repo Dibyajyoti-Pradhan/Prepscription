@@ -9,7 +9,9 @@ import { asyncHandler } from '../../lib/async-handler.js';
 import { validateBody } from '../../lib/validate.js';
 import { BadRequestError, NotFoundError } from '../../lib/errors.js';
 import { requireSuperAdmin } from '../../middleware/auth.js';
-import { getDb } from '../../db/index.js';
+import { ProductUpdate } from '../../models/platform.js';
+import { nextId } from '../../db/counters.js';
+import { CLEAN } from '../../db/repo-helpers.js';
 import { setLastSeenUpdateId } from '../auth/users.repository.js';
 import { audit } from '../audit/audit.service.js';
 import { nowIso } from '../../lib/time.js';
@@ -25,29 +27,31 @@ const createSchema = z
   })
   .strip();
 
-const publishedUpdates = () =>
-  getDb()
-    .prepare(
-      `SELECT * FROM product_updates
-       WHERE datetime(published_at) <= datetime('now')
-       ORDER BY published_at DESC, id DESC`,
-    )
-    .all();
+/** published_at <= now (lexicographic ISO string compare). */
+const publishedUpdates = () => {
+  const now = nowIso();
+  return ProductUpdate.find({ published_at: { $lte: now } })
+    .select(CLEAN)
+    .sort({ published_at: -1, id: -1 })
+    .lean();
+};
 
-const maxPublishedId = () =>
-  getDb()
-    .prepare(
-      `SELECT COALESCE(MAX(id), 0) AS m FROM product_updates
-       WHERE datetime(published_at) <= datetime('now')`,
-    )
-    .get().m;
+const maxPublishedId = async () => {
+  const now = nowIso();
+  const row = await ProductUpdate.find({ published_at: { $lte: now } })
+    .select('id -_id')
+    .sort({ id: -1 })
+    .limit(1)
+    .lean();
+  return row.length ? row[0].id : 0;
+};
 
 export const productUpdatesRouter = Router();
 
 productUpdatesRouter.get(
   '/',
   asyncHandler(async (req, res) => {
-    const updates = publishedUpdates();
+    const updates = await publishedUpdates();
     const lastSeen = req.user?.last_seen_update_id ?? 0;
     res.json({
       updates,
@@ -61,8 +65,8 @@ productUpdatesRouter.post(
   '/mark_seen',
   asyncHandler(async (req, res) => {
     if (!req.user) return res.json({ ok: true, last_seen_update_id: 0 });
-    const maxId = maxPublishedId();
-    setLastSeenUpdateId(req.user.id, maxId);
+    const maxId = await maxPublishedId();
+    await setLastSeenUpdateId(req.user.id, maxId);
     res.json({ ok: true, last_seen_update_id: maxId });
   }),
 );
@@ -74,15 +78,19 @@ productUpdatesRouter.post(
   asyncHandler(async (req, res) => {
     const { title, body, kind, published_at } = req.valid.body;
     const ts = nowIso();
-    const id = getDb()
-      .prepare(
-        `INSERT INTO product_updates
-         (title, body, kind, published_at, created_by_user_id, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?)`,
-      )
-      .run(title, body, kind, published_at || ts, req.user.id, ts, ts).lastInsertRowid;
-    audit(req, 'info', 'system', `Product update published: ${title}`);
-    res.json(getDb().prepare('SELECT * FROM product_updates WHERE id = ?').get(id));
+    const id = await nextId('product_updates');
+    await ProductUpdate.create({
+      id,
+      title,
+      body,
+      kind,
+      published_at: published_at || ts,
+      created_by_user_id: req.user.id,
+      created_at: ts,
+      updated_at: ts,
+    });
+    await audit(req, 'info', 'system', `Product update published: ${title}`);
+    res.json(await ProductUpdate.findOne({ id }).select(CLEAN).lean());
   }),
 );
 
@@ -90,26 +98,23 @@ productUpdatesRouter.patch(
   '/:id(\\d+)',
   requireSuperAdmin,
   asyncHandler(async (req, res) => {
-    const sets = [];
-    const args = [];
+    const update = {};
     for (const field of ['title', 'body', 'published_at']) {
       if (req.body[field] !== undefined) {
-        sets.push(`${field} = ?`);
-        args.push(String(req.body[field]));
+        update[field] = String(req.body[field]);
       }
     }
     if (req.body.kind !== undefined) {
       if (!KINDS.includes(req.body.kind)) throw new BadRequestError('invalid kind');
-      sets.push('kind = ?');
-      args.push(req.body.kind);
+      update.kind = req.body.kind;
     }
-    if (!sets.length) throw new BadRequestError('nothing to update');
-    sets.push('updated_at = ?');
-    args.push(nowIso());
+    if (!Object.keys(update).length) throw new BadRequestError('nothing to update');
+    update.updated_at = nowIso();
+
     const id = Number(req.params.id);
-    const info = getDb().prepare(`UPDATE product_updates SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
-    if (info.changes === 0) throw new NotFoundError('update not found');
-    res.json(getDb().prepare('SELECT * FROM product_updates WHERE id = ?').get(id));
+    const result = await ProductUpdate.updateOne({ id }, { $set: update });
+    if (result.matchedCount === 0) throw new NotFoundError('update not found');
+    res.json(await ProductUpdate.findOne({ id }).select(CLEAN).lean());
   }),
 );
 
@@ -117,9 +122,10 @@ productUpdatesRouter.delete(
   '/:id(\\d+)',
   requireSuperAdmin,
   asyncHandler(async (req, res) => {
-    const info = getDb().prepare('DELETE FROM product_updates WHERE id = ?').run(Number(req.params.id));
-    if (info.changes === 0) throw new NotFoundError('update not found');
-    audit(req, 'warn', 'system', `Product update #${req.params.id} deleted`);
+    const id = Number(req.params.id);
+    const result = await ProductUpdate.deleteOne({ id });
+    if (result.deletedCount === 0) throw new NotFoundError('update not found');
+    await audit(req, 'warn', 'system', `Product update #${req.params.id} deleted`);
     res.json({ ok: true });
   }),
 );

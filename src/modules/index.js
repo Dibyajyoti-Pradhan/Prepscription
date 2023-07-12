@@ -1,15 +1,15 @@
 /**
- * Route registry — the single place the app's URL map is assembled.
+ * Route registry — the single place the API URL map is assembled.
  *
- * Public routes (health, login/signup/logout, static) are registered before the
- * `requireAuth` gate; everything after the gate requires a logged-in user
- * (unless auth is disabled for local QA). This mirrors the original app's
- * before_request allow-list and keeps the security boundary obvious in one file.
+ * Public routes (health, env, auth login/signup/logout) are registered before
+ * the `requireAuth` gate; everything after the gate requires a logged-in user
+ * (unless auth is disabled for local QA). The React client is served separately
+ * by the app factory's SPA fallback.
  */
 import { requireAuth } from '../middleware/auth.js';
 
-import { healthRouter, envRouter, pagesRouter } from './system/system.routes.js';
-import { authPagesRouter, authApiRouter } from './auth/auth.routes.js';
+import { healthRouter, envRouter } from './system/system.routes.js';
+import { authPublicRouter, authApiRouter } from './auth/auth.routes.js';
 import { patientsRouter } from './patients/patients.routes.js';
 import { medicinesRouter, calcDoseRouter } from './medicines/medicines.routes.js';
 import { templatesRouter } from './templates/templates.routes.js';
@@ -27,15 +27,14 @@ import { backupRouter } from './backup/backup.routes.js';
 export function registerRoutes(app) {
   // ---- Public ----
   app.use(healthRouter); // /healthz
-  app.get('/favicon.ico', (_req, res) => res.status(204).end());
-  app.use(authPagesRouter); // /login /signup /logout /change-password
+  app.use('/api', envRouter); // /api/env (reports auth state)
+  app.use('/api/auth', authPublicRouter); // login, signup, logout, capacity
 
-  // ---- Auth gate ----
+  // ---- Auth gate (API only) ----
   app.use(requireAuth);
 
-  // ---- API ----
-  app.use('/api', envRouter); // /api/env
-  app.use('/api/auth', authApiRouter);
+  // ---- Authenticated API ----
+  app.use('/api/auth', authApiRouter); // me, change-password, verify_password
   app.use('/api/admin/feedback', adminFeedbackRouter); // before /api/admin
   app.use('/api/admin', adminRouter);
   app.use('/api/patients', patientsRouter);
@@ -52,7 +51,6 @@ export function registerRoutes(app) {
   app.use('/api', dashboardRouter); // /api/counts, /api/dashboard
   app.use('/api', backupRouter); // /api/backup, /api/my_backup, ...
 
-  // ---- Pages & branding files ----
+  // Branding files (tenant-scoped, not under /api).
   app.use(brandingRouter); // /clinic_logo, /clinic_signature
-  app.use(pagesRouter); // /, /print/:id, SPA catch-all
 }
