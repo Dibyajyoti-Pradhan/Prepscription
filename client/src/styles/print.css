@@ -1,0 +1,411 @@
+    @font-face {
+      font-family: "Hind Siliguri"; font-style: normal; font-weight: 400; font-display: swap;
+      src: url("/fonts/HindSiliguri-400.ttf") format("truetype");
+    }
+    @font-face {
+      font-family: "Hind Siliguri"; font-style: normal; font-weight: 500; font-display: swap;
+      src: url("/fonts/HindSiliguri-500.ttf") format("truetype");
+    }
+    @font-face {
+      font-family: "Hind Siliguri"; font-style: normal; font-weight: 600; font-display: swap;
+      src: url("/fonts/HindSiliguri-600.ttf") format("truetype");
+    }
+    @font-face {
+      font-family: "Hind Siliguri"; font-style: normal; font-weight: 700; font-display: swap;
+      src: url("/fonts/HindSiliguri-700.ttf") format("truetype");
+    }
+    :root {
+      --paper-w: 210mm;
+      --paper-h: 297mm;
+      --pad-t: 12mm;
+      --pad-x: 14mm;
+      --pad-b: 14mm;
+      --base: 9.5pt;
+      --ink:        #111;
+      --ink-2:      #333;
+      --ink-3:      #555;
+      --ink-4:      #888;
+      --rule:       #bbb;
+      --rule-soft:  #ddd;
+      --danger:     #7a3328;
+      --danger-bg:  #fcecea;
+      /* screen chrome */
+      --bg:     #e8e4dc;
+      --teal:   #1f5754;
+      --teal-2: #2a716c;
+      --vellum: #faf9f6;
+      --r: 4px;
+    }
+    body.size-a5 {
+      --paper-w: 148mm; --paper-h: 210mm;
+      --pad-t: 9mm; --pad-x: 10mm; --pad-b: 10mm;
+      --base: 8.5pt;
+    }
+
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: "Hind Siliguri", -apple-system, BlinkMacSystemFont,
+                   "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+      font-size: var(--base);
+      color: var(--ink);
+      margin: 0;
+      line-height: 1.4;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(232,228,220,.94);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid #c8c0b0;
+      padding: 10px 16px;
+      display: flex; gap: 7px; align-items: center;
+    }
+    .toolbar button, .toolbar a {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--vellum); color: var(--ink);
+      border: 1px solid #c8c0b0;
+      padding: 5px 11px; border-radius: var(--r);
+      font: 500 12px system-ui, sans-serif;
+      cursor: pointer; text-decoration: none;
+      transition: background 120ms;
+    }
+    .toolbar button:hover, .toolbar a:hover { background: #fff; }
+    .toolbar button.primary, .toolbar a.next {
+      background: var(--teal); color: #fff; border-color: var(--teal);
+    }
+    .toolbar button.primary:hover, .toolbar a.next:hover { background: var(--teal-2); border-color: var(--teal-2); }
+    .toolbar .info { color: #666; margin-left: auto; font-size: 11px; }
+    .seg {
+      display: inline-flex; background: #ddd8ce;
+      border: 1px solid #c8c0b0; border-radius: 999px; padding: 2px;
+    }
+    .seg button {
+      background: transparent !important; border: 0 !important; color: #666;
+      padding: 2px 11px; border-radius: 999px; font-size: 11px;
+    }
+    .seg button.on { background: var(--vellum) !important; color: var(--ink) !important; }
+
+    /* ── Sheet ── */
+    .sheet {
+      width: var(--paper-w);
+      min-height: var(--paper-h);
+      margin: 0 auto;
+      background: #fff;
+      padding: var(--pad-t) var(--pad-x) var(--pad-b);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    @media screen {
+      body { background: var(--bg); }
+      .sheet {
+        margin: 16px auto;
+        box-shadow: 0 2px 24px rgba(0,0,0,.18);
+        border-radius: 3px;
+        min-height: var(--paper-h);
+      }
+    }
+    @media print {
+      .toolbar { display: none; }
+      body { background: #fff; }
+      .sheet { margin: 0; box-shadow: none; }
+    }
+
+    /* ── Shared: full-width horizontal rules ── */
+    .hr { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+    .hr-soft { border: 0; border-top: 1px solid var(--rule-soft); margin: 0; }
+    .hr-dash { border: 0; border-top: 1px dashed var(--rule); margin: 0; }
+
+    /* ── Letterhead ── */
+    .letterhead {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 20pt;
+      align-items: flex-start;
+      padding-bottom: 10pt;
+    }
+    .lh-left { text-align: left; }
+    .lh-right { text-align: right; }
+    .lh-name {
+      font-size: calc(var(--base) + 7pt);
+      font-weight: 700;
+      line-height: 1.1;
+      color: var(--ink);
+      letter-spacing: -0.01em;
+    }
+    .lh-meta {
+      margin-top: 3pt;
+      font-size: calc(var(--base) - 1pt);
+      color: var(--ink-2);
+      line-height: 1.5;
+    }
+    .lh-meta em { font-style: italic; }
+    .lh-contact {
+      margin-top: 2pt;
+      font-size: calc(var(--base) - 1pt);
+      color: var(--ink-3);
+      line-height: 1.5;
+    }
+
+    /* Plain mode: hides the on-screen letterhead but RESERVES a block of
+       top space so a pre-printed letterhead pad's masthead has room to sit
+       above the patient block. Height is configured per-clinic in Settings
+       (--lh-reserve, set inline on <body>). */
+    body.layout-plain .letterhead {
+      visibility: hidden;
+      height: var(--lh-reserve);
+      min-height: var(--lh-reserve);
+      padding-bottom: 0;
+    }
+    body.layout-plain .lh-rule { display: none; }
+
+    /* ── Patient block ── */
+    .pt-block {
+      padding: 10pt 0 10pt;
+    }
+    .pt-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 20pt;
+    }
+    .pt-rows { display: flex; flex-direction: column; gap: 3pt; }
+    .pt-row { display: flex; align-items: baseline; gap: 0; }
+    .pt-lbl {
+      min-width: 56pt;
+      font-size: calc(var(--base) - 1pt);
+      color: var(--ink-3);
+      flex-shrink: 0;
+    }
+    .pt-val {
+      font-size: var(--base);
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .pt-allergy {
+      display: inline-block;
+      margin-top: 6pt;
+      padding: 1pt 8pt;
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #e8b8b0;
+      border-radius: 999px;
+      font-size: calc(var(--base) - 1.5pt);
+      font-weight: 500;
+    }
+    /* right side of patient block: date + rx no */
+    .pt-meta-right { display: flex; flex-direction: column; gap: 3pt; }
+    .pt-meta-right .pt-row .pt-lbl { min-width: 44pt; }
+
+    /* ── Vitals ── */
+    .vitals-row {
+      padding: 8pt 0;
+      font-size: var(--base);
+      color: var(--ink-2);
+      letter-spacing: 0.01em;
+    }
+    .vitals-row span + span::before { content: "   "; white-space: pre; }
+
+    /* ── Body split ── */
+    .body-split {
+      display: grid;
+      grid-template-columns: 30% 70%;
+      flex: 1;
+    }
+    /* When there are no clinical notes the left column collapses entirely
+       and the Rx column claims the full width. Use grid-column on .rx-col
+       (rather than display:none on .clinical-col) so .rx-col actually lands
+       in the wide track — otherwise it inherits the 0-width first track. */
+    .body-split.no-notes { grid-template-columns: 100%; }
+    .body-split.no-notes .clinical-col { display: none; }
+    .body-split.no-notes .rx-col {
+      border-left: 0;
+      padding-left: 0;
+    }
+
+    /* ── Clinical column (left 30%) ── */
+    .clinical-col {
+      padding-top: 12pt;
+      padding-right: 12pt;
+    }
+    .sect {
+      padding: 9pt 0;
+      border-top: 1px solid var(--rule-soft);
+    }
+    .sect:first-child { border-top: 0; padding-top: 0; }
+    .sect-lbl {
+      font-size: calc(var(--base) - 2pt);
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--ink-4);
+      font-weight: 600;
+      margin-bottom: 4pt;
+    }
+    body.lang-bn .sect-lbl { letter-spacing: 0.03em; text-transform: none; }
+    .sect-val {
+      font-size: var(--base);
+      color: var(--ink);
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    /* ── Rx column (right 70%) ── */
+    .rx-col {
+      border-left: 1px solid var(--rule);
+      padding-left: 12pt;
+      padding-top: 12pt;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Rx table */
+    .rx-tbl {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .rx-tbl thead th {
+      font-size: calc(var(--base) - 2pt);
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--ink-4);
+      font-weight: 600;
+      padding-bottom: 6pt;
+      border-bottom: 1px solid var(--rule);
+      text-align: left;
+      vertical-align: bottom;
+    }
+    body.lang-bn .rx-tbl thead th { letter-spacing: 0.03em; text-transform: none; }
+    /* ℞ as the first <th> — italic serif, sits at bottom baseline */
+    .rx-tbl .th-rx {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: calc(var(--base) + 10pt);
+      font-weight: 400;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--ink);
+      width: 22pt;
+      padding-right: 4pt;
+      line-height: 1;
+    }
+    .rx-tbl .th-num { width: 16pt; }
+    .rx-tbl .th-dur { text-align: right; white-space: nowrap; }
+
+    .rx-tbl tbody tr { border-top: 1px solid var(--rule-soft); page-break-inside: avoid; }
+    .rx-tbl tbody tr:first-child { border-top: 0; }
+    .rx-tbl td { padding: 8pt 0; vertical-align: top; }
+    .rx-tbl .td-rx { width: 22pt; }
+    .rx-tbl .td-num {
+      width: 16pt;
+      font-size: calc(var(--base) - 1pt);
+      color: var(--ink-3);
+      padding-right: 4pt;
+    }
+    .rx-tbl .td-med .med-name {
+      font-weight: 700;
+      font-size: var(--base);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+      line-height: 1.3;
+      word-break: break-word;
+      overflow-wrap: break-word;
+    }
+    body.lang-bn .rx-tbl .td-med .med-name { text-transform: none; letter-spacing: 0; }
+    .rx-tbl .td-med .med-dose {
+      margin-top: 2pt;
+      color: var(--ink-3);
+      font-size: calc(var(--base) - 0.5pt);
+      line-height: 1.4;
+    }
+    .rx-tbl .td-dur {
+      text-align: right;
+      padding-left: 8pt;
+      white-space: normal;
+      word-break: break-word;
+      width: 30%;
+      padding-top: 8pt;
+      font-size: calc(var(--base) - 1pt);
+      color: var(--ink-2);
+    }
+    .rx-tbl .td-dur .dur-sub {
+      margin-top: 1pt;
+      font-size: calc(var(--base) - 1.5pt);
+      color: var(--ink-3);
+    }
+    .rx-empty {
+      padding: 10pt 0;
+      color: var(--ink-4);
+      font-style: italic;
+    }
+
+    /* ── Advice (inside rx-col) ── */
+    .advice-block {
+      margin-top: 14pt;
+      padding-top: 10pt;
+      border-top: 1px solid var(--rule-soft);
+    }
+    .advice-lbl {
+      font-size: calc(var(--base) - 2pt);
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--ink-4);
+      font-weight: 600;
+      margin-bottom: 4pt;
+    }
+    body.lang-bn .advice-lbl { letter-spacing: 0.03em; text-transform: none; }
+    .advice-val {
+      font-size: var(--base);
+      color: var(--ink);
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    /* ── Signature ── */
+    .sig-area {
+      margin-top: auto;
+      padding-top: 20pt;
+      display: grid;
+      grid-template-columns: 30% 70%;
+    }
+    .sig-right {
+      padding-left: 12pt;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    .sig-line {
+      width: 120pt;
+      border-top: 1px solid var(--rule);
+      margin-bottom: 5pt;
+    }
+    .sig-name {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: calc(var(--base) + 2pt);
+      color: var(--ink);
+    }
+
+    /* ── Footer ── */
+    .footer-note {
+      margin-top: 10pt;
+      font-size: calc(var(--base) - 2pt);
+      color: var(--ink-4);
+      text-align: center;
+      letter-spacing: 0.05em;
+    }
+    body.layout-plain .footer-note { display: none; }
+
+    /* ── rx-long: many medicines ── */
+    body.rx-long .sheet { min-height: var(--paper-h); }
+    body.rx-long .rx-tbl td { padding: 6pt 0; }
+    body.rx-long .rx-tbl .td-dur { padding-top: 6pt; }
+
+    @media print {
+      .rx-tbl tbody tr { break-inside: avoid; page-break-inside: avoid; }
+    }
