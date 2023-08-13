@@ -1,82 +1,93 @@
-# Prepscription — Clinic / Prescription Manager (Node.js)
+# Prepscription — Clinic / Prescription Manager (MERN)
 
-A fast, self-contained prescription and patient-management app for a doctor's
-clinic. Runs on a single machine — one SQLite file, no external services.
+A fast prescription and patient-management app for a doctor's clinic, built on
+the **MERN** stack: **M**ongoDB, **E**xpress, **R**eact, **N**ode.
 
-This is the **Node.js backend** rewrite of the original Flask application. The
-HTTP/JSON API and the server-rendered pages are byte-for-byte compatible with
-the original, so the same vanilla-JavaScript front-end runs unchanged on top of
-it. The pediatric dose calculator is a faithful port — verified identical to the
-original across 600+ cases.
+The pediatric dose calculator is a faithful port of the original clinical engine
+— verified identical across 600+ cases — and the API preserves the original
+contract, so behaviour matches the reference app.
 
 ## Features
 
 - **Patients** — add / search / edit, full visit history, allergy warnings.
-- **Prescription builder** — condition templates, medicine autocomplete, and an
+- **Prescription builder** — condition templates, medicine autocomplete, an
   evidence-based **dose calculator** (weight / age / fixed rules with safety
-  floors and daily ceilings).
-- **Medicine library & templates** — ~180 seeded medicines and ~160 condition
-  templates, all editable from the UI.
-- **Snippets** — reusable text for every clinical-note field.
+  floors and daily ceilings), vitals, clinical notes with reusable snippets.
+- **Medicine library & templates** — ~180 medicines, ~160 condition templates,
+  all editable in-app.
 - **Print / PDF** — A4/A5 prescription with clinic letterhead, ℞ block and
-  signature (server-rendered, bilingual English/Bengali).
-- **Bilingual** — parallel English/Bengali fields throughout.
-- **Multi-tenant** — each clinic is isolated; public signup provisions a fully
-  seeded clinic. Super-admin tier for platform operations and impersonation.
-- **Backup / restore** — per-clinic JSON export and whole-database backup.
-- **Audit log**, **feedback**, and a **What's New** product-updates feed.
+  signature; bilingual English/Bengali.
+- **Multi-tenant** — isolated clinics; public signup provisions a seeded clinic;
+  super-admin tier for platform operations and impersonation.
+- **Backup / restore**, **audit log**, **feedback**, and a **What's New** feed.
 
-## Tech
+## Stack
 
-- **Runtime:** Node.js 20+ (ES Modules)
-- **Web:** Express 4
-- **Database:** SQLite via better-sqlite3 (WAL mode)
-- **Views:** Nunjucks (Jinja-compatible)
-- **Validation:** Zod · **Logging:** Pino · **Auth:** express-session + bcrypt
+- **Database:** MongoDB (Mongoose ODM)
+- **Server:** Node.js 20+ · Express 4 (ESM) — JSON API
+- **Client:** React 18 + Vite + React Router
+- **Auth:** express-session (Mongo-backed) + bcrypt
+- **Validation:** Zod · **Logging:** Pino
 
 ## Running
 
+You need **Docker Desktop** (for MongoDB) and Node.js 20+.
+
 ```bash
+# 1. Start MongoDB
+docker compose up -d           # or: npm run mongo:up
+
+# 2. Install + seed + run the API (port 5050)
 npm install
-npm run seed     # create schema + seed the clinical library and admin user
-npm start        # http://127.0.0.1:5050
+npm run seed                   # creates schema-free collections, seeds library + admin
+npm start
+
+# 3. In another terminal, run the React client (port 5173, proxies /api → 5050)
+cd client && npm install && npm run dev
 ```
 
-First boot creates an `admin` user with password `changeme` (you'll be asked to
-change it on first login). Override via `CLINIC_ADMIN_PASSWORD`. See
-`.env.example` for all configuration.
+Open http://127.0.0.1:5173 and sign in as `admin` / `changeme` (you'll be asked
+to change it on first login). Override the bootstrap password with
+`CLINIC_ADMIN_PASSWORD`. See `.env.example` for all configuration.
+
+### Production build
 
 ```bash
-npm run dev      # watch mode
-npm test         # unit tests (node --test)
+npm run client:build           # builds client/dist
+npm start                      # Express serves the API + the built client
 ```
+
+When `client/dist` exists, the Express server serves the React app with an SPA
+fallback, so a single process serves everything on `CLINIC_PORT`.
 
 ## Architecture
 
-Feature-based, layered, small files:
-
 ```
-src/
-  config/      env validation (zod), logger (pino), view engine
-  db/          connection, schema.sql, migrate, seed
-  lib/         pure helpers — errors, dose calc, clinical, validation, time
-  middleware/  auth + tenant resolution, centralized error handler
-  modules/     one folder per feature:
-    <feature>/ <feature>.routes.js     thin HTTP controllers
-               <feature>.service.js     business logic
-               <feature>.repository.js  data access (prepared statements)
-               <feature>.schemas.js     request validation
-  views/       Nunjucks templates (index, login, signup, print, ...)
-  public/      front-end assets (served at /static)
+docker-compose.yml             MongoDB service
+src/                           Express API (ESM)
+  config/    env validation (zod), logger (pino)
+  db/        mongoose connection, numeric-id counters, seed
+  models/    mongoose schemas (identity, clinical, platform)
+  lib/       pure helpers — errors, dose calc, clinical, validation, time
+  middleware/ auth + tenant resolution, centralized error handler
+  modules/   one folder per feature: routes → service → repository → schemas
+client/                        React app (Vite)
+  src/api/        fetch wrapper
+  src/context/    auth, clinic, toast providers
+  src/components/ shell, sidebar, shared UI
+  src/screens/    one component per screen
+  src/styles/     ported design system + print stylesheet
 ```
 
-Each layer has one job: controllers parse and respond, services hold the domain
-rules, repositories own the SQL. Every request validates its input at the edge,
-resolves its tenant once from trusted session state, and routes all errors
-through a single handler. See `CONTRIBUTING`-style notes in the module files.
+Each backend layer has one job: controllers parse and respond, services hold the
+domain rules, repositories own the data access. Every request validates input at
+the edge, resolves its tenant once from trusted session state, and routes all
+errors through a single handler. Documents carry a numeric `id` (via an atomic
+counters collection) so the API contract — and the React client — use small
+integer ids, not ObjectIds.
 
 ## Data
 
-Everything lives in `clinic.db` (SQLite) plus the `uploads/` folder. Back up by
-copying both, or use the in-app backup buttons. Delete `clinic.db` and re-run
-`npm run seed` to start fresh.
+Everything lives in MongoDB plus the `uploads/` folder (logos, signatures,
+attachments). Use the in-app backup buttons, or `mongodump`. Drop the database
+and re-run `npm run seed` to start fresh.

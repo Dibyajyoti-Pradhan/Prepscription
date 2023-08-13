@@ -1,14 +1,18 @@
 # Dependencies
 node_modules/
+client/node_modules/
 
-# Runtime data (created on first boot)
+# Build output
+client/dist/
+
+# Runtime data
+uploads/
+
+# Legacy SQLite artifacts (pre-MERN)
 clinic.db
 clinic.db-wal
 clinic.db-shm
-clinic.db-journal
-clinic.db.PRE_RESTORE.*
 sessions.sqlite
-uploads/
 
 # Secrets & local env
 .env
@@ -17,6 +21,9 @@ uploads/
 # Logs
 *.log
 logs/
+
+# Harness / tooling
+.claude/
 
 # OS / editor
 .DS_Store
